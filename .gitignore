@@ -1,0 +1,12 @@
+
+.DS_Store
+.firebase/
+functions/node_modules/
+functions/.env
+functions/serviceAccountKey.json
+*.env
+.env
+.env.*
+
+npm-debug.log*
+yarn-error.log*

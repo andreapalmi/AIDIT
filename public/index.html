@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AIDIT – Beta Chat Aziendale</title>
+<style>
+/* === DESIGN TOKENS & RESETS (MANTENUTI) === */
+:root {
+--primary:#0b6cff;
+--bg:#f4f6fb;
+--card:#ffffff;
+--text:#222;
+--muted:#7a7a7a;
+--radius:18px;
+--shadow:0 6px 20px rgba(0,0,0,.10);
+--gutter:24px;
+--maxw:1100px;
+/* Spacing scale */
+--s1:8px; --s2:12px; --s3:16px; --s4:24px; --s5:32px; --s6:40px;
+
+/* Header globale */
+--header-h:72px;
+/* Pillole */
+--region-bg: #eef2ff;
+--region-text: #0b6cff;
+--sector-bg: #d1f0d1;
+--sector-text: #24a148;
+
+/* Colors for Border/Icon Hint (Punto 4) */
+--sector-digitale: #0b6cff; /* Blu */
+--sector-manifattura: #7a7a7a; /* Grigio/Azzurro */
+--sector-trasporti: #24a148; /* Verde */
+--sector-turismo: #f59e0b; /* Arancione */
+}
+/* PUNTO 1: Responsive Fix */
+@media (max-width: 900px) {
+:root { --header-h: 60px; }
+.container { padding: 0 var(--s3); padding-top: calc(var(--header-h) + var(--s3)); }
+.modal-content { max-width: 90%; }
+.message, #domandaInput, .pill { font-size: 16px !important; }
+}
+@media (max-width: 600px){
+#chatCard{ border-radius: 0; }
+}
+* { box-sizing:border-box; }
+/* Gestione Scroll (AGGIORNATO) */
+html, body {
+overflow-x: hidden; /* Blocca scorrimento orizzontale */
+overflow-y: auto; /* Abilita scorrimento verticale */
+height: 100%;
+}
+/* Sfondo coerente */
+body {
+font-family: 'Segoe UI', Roboto, sans-serif;
+background: linear-gradient(135deg,#f7faff,#eef2ff);
+margin:0;
+padding: 0;
+display:flex;
+flex-direction: column;
+align-items: center;
+min-height: 100vh;
+min-height: 100dvh;
+padding-bottom: env(safe-area-inset-bottom);
+}
+/* Contenitore principale fissato e spaziatura */
+.container {
+max-width: var(--maxw);
+width:100%;
+margin:0 auto;
+display:flex;
+flex-direction:column;
+padding:0 var(--gutter);
+padding-top:calc(var(--header-h) + var(--s3));
+padding-bottom:var(--s4);
+gap:var(--s4);
+flex:1;
+}
+/* NUOVO: Gating Intro (risoluzione dei problemi di visibilità iniziale) */
+body.pre-intro .header-top,
+body.pre-intro .main-content,
+body.pre-intro #profileModal {
+display: none !important;
+}
+
+/* Modifica 2: Aggiunta classe .hidden */
+.hidden { display: none; }
+
+/* Intro piena (non trasparente) */
+.intro-overlay {
+background: linear-gradient(135deg,#0b6cff,#3d8bff) !important;
+opacity: 1 !important;
+}
+
+/* NUOVO: Main container per chat e info (FIX CSS) */
+.main-content {
+width: 100%;
+min-height: 100%;
+opacity: 0; /* parte nascosta (ma montata) */
+pointer-events: none; /* Bloccato */
+/* Modifica 5: Intro Fade-in/out */
+transition: opacity 1.5s ease; 
+flex: 1;
+display: flex; /* layout già pronto */
+flex-direction: column;
+align-items: center;
+}
+.main-content.active {
+opacity: 1;
+pointer-events: auto;
+}
+/* Transizione dissolvenza post-intro (AGGIORNATO) */
+.fade-in {
+opacity: 0;
+/* Modifica 5: Intro Fade-in/out */
+animation: fadeInSmooth 1.5s forwards ease-in-out; 
+}
+@keyframes fadeInSmooth {
+from { opacity: 0; transform: translateY(10px); }
+to { opacity: 1; transform: translateY(0); }
+}
+/* Effetto fade-out per intro (AGGIORNATO) */
+.fade-out {
+/* Modifica 5: Intro Fade-in/out */
+animation: fadeOutSmooth 1s forwards ease-in-out;
+}
+@keyframes fadeOutSmooth {
+from { opacity: 1; }
+to { opacity: 0; visibility: hidden; }
+}
+/* Effetto fade-in per messaggi */
+@keyframes slideIn {
+from { opacity: 0; transform: translateY(10px); }
+to { opacity: 1; transform: translateY(0); }
+}
+
+h1 { margin:0 0 var(--s3); font-size:20px; font-weight:600; color:var(--text); }
+.card {
+background:var(--card);
+border-radius:var(--radius);
+padding:var(--s4);
+box-shadow:var(--shadow);
+}
+.muted { color:var(--muted); font-size:var(--s2); }
+.row { display:flex; gap:var(--s2); }
+.col { display:flex; flex-direction:column; gap:var(--s3); }
+input, select {
+padding:var(--s2) var(--s3);
+border:1px solid #d5d5d5;
+border-radius:8px; /* Fissato a 8px */
+width:100%;
+font-size:var(--s3);
+}
+
+/* === NUOVO STILE BOTTONI (GENERALIZZATO) === */
+button {
+background: var(--primary);
+color: #fff;
+font-weight: 600;
+border: none;
+border-radius: 8px; /* Raggio uniforme */
+padding: 10px 16px;
+cursor: pointer;
+transition: background 0.3s, transform 0.2s;
+}
+button:hover {
+background: #084dcc;
+transform: translateY(-1px);
+}
+button:disabled {
+background: #bbb;
+cursor: not-allowed;
+transform: none;
+}
+/* Classe specifica per il pulsante show-opps-btn */
+.show-opps-btn {
+background: #0b6cff;
+color: white;
+padding: 10px 18px;
+border-radius: 8px;
+border: none;
+font-weight: 600;
+cursor: pointer;
+transition: background 0.2s, transform 0.2s;
+}
+.show-opps-btn:hover {
+background: #084dcc;
+transform: translateY(-1px);
+}
+
+/* Classi bottoni speciali (manutenzione) */
+.btn-google { background:#db4437; }
+.btn-google:hover { background:#a5332c; }
+.btn-success { background:#24a148; }
+.btn-success:hover { background:#1e8d3e; }
+.btn-secondary { background:#777; }
+.btn-secondary:hover { background:#666; }
+.btn-info { background:#17a2b8; }
+.btn-info:hover { background:#13879b; }
+.btn-dark { background:#333; }
+.btn-dark:hover { background:#111; }
+.icon-btn {
+background: none; border: none; padding: 0; color: white;
+font-size: 14px; box-shadow: none; font-weight: 500;
+}
+.icon-btn.active:hover { color: #ccc; background: none; transform: none; }
+/* CHAT CARD */
+#chatCol{ flex:1; }
+#chatCard{
+background:var(--card);
+border-radius:var(--radius);
+box-shadow:var(--shadow);
+overflow:hidden;
+display:flex;
+flex-direction:column;
+/* Altezza rimane per occupare lo spazio verticale disponibile nel container */
+height: calc(100dvh - var(--header-h) - var(--s4) - var(--s4));
+width: 100%;
+}
+/* HEADER CHAT */
+.chat-header{
+padding:var(--s3) var(--s4);
+border-bottom:1px solid #eaeef6;
+display: flex;
+justify-content: space-between;
+align-items: center;
+}
+.chat-header-wrapper { position: relative; }
+.status-line { height: 3px; width: 100%; background: #27c93f; position: absolute; bottom: 0; left: 0; animation: statusPulse 4s ease-in-out infinite; }
+@keyframes statusPulse { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
+
+/* CHAT CONTAINER MESSAGGI (Punto 3: Sfondo e Spaziatura) */
+#chatContainer{
+flex:1;
+overflow-y:auto;
+padding:var(--s3) var(--s5); /* Aumento padding laterale su desktop */
+background: radial-gradient(circle at 20% 20%, #f0f4ff, #e9edf5 80%);
+scroll-padding-bottom:100px;
+-webkit-overflow-scrolling: touch;
+height: 100%;
+/* --- Niente scroll orizzontale e wrapping robusto --- */
+overflow-x: hidden;
+}
+/* STILI MESSAGGI (AGGIORNATI) */
+#chatContainer .message {
+margin-bottom: var(--s4);
+}
+.message{
+max-width:78%; /* Desktop default */
+line-height:1.5; font-size:15px;
+box-shadow:0 1px 2px rgba(0,0,0,.03);
+}
+/* Responsive max-width (Punto 5) */
+@media(max-width:600px){
+.message { max-width:95% !important; }
+}
+/* Bubble Style */
+.userMessage {
+background: linear-gradient(135deg, #0b6cff, #4f9eff);
+color: #fff;
+align-self: flex-end;
+padding: 12px 16px;
+border-radius: 14px;
+border-bottom-right-radius: 4px;
+margin: 6px 0;
+max-width: 80%;
+animation: slideIn 0.3s ease;
+transition: transform 0.2s ease, background 0.3s ease;
+}
+.aiMessage {
+align-self: flex-start;
+background: #f8f9fd;
+border: 1px solid #e2e6f3;
+color: #222;
+padding: 12px 16px;
+border-radius: 14px;
+border-bottom-left-radius: 4px;
+margin: 6px 0;
+max-width: 80%;
+animation: slideIn 0.3s ease;
+transition: transform 0.2s ease, background 0.3s ease;
+}
+.sys {
+background: #ffe066; /* Pillola elegante */
+color: #111;
+font-size: 14px;
+padding: 8px 12px;
+border-radius: 12px;
+align-self: center;
+opacity: 0.9;
+box-shadow: none;
+}
+.welcome-message {
+/* Stile per il nuovo blocco di benvenuto */
+padding: 12px 16px;
+background: #e0f7fa; /* Sfondo leggero per distinguere */
+border-radius: 18px;
+color: #004d40;
+line-height: 1.5;
+max-width: 90%;
+align-self: flex-start;
+margin-bottom: var(--s4);
+}
+.welcome-message button {
+margin-top: var(--s3);
+}
+
+.oppMessage { max-width:960px; align-self:center; width:100%; }
+.oppMessage .opportunity-card{ margin-bottom: var(--s4); }
+/* CARDS OPPORTUNITÀ (AGGIORNATE) */
+/* --- Opportunità: rimuovi icona/effetti e barra sinistra --- */
+.opp-icon-hint { display: none !important; }
+.opp-border-hint { display: none !important; }
+.opportunity-card::before { content: none !important; } /* safety */
+/* Spazi e layout puliti della card */
+/* Modifica 1: Ridurre padding e margini nei box dei bandi */
+.opportunity-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 16px;   /* 🔽 prima erano molto più grandi */
+  margin: 10px 0;       /* 🔽 meno spazio tra un bando e l’altro */
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  word-wrap: break-word;
+  transition: transform 0.2s ease;
+}
+/* Modifica 1: Ridurre padding e margini nei box dei bandi (hover) */
+.opportunity-card:hover {
+  transform: translateY(-2px);
+}
+/* Togli i vecchi margin-left usati per fare spazio all’icona */
+.opportunity-card .opp-title,.opportunity-card .short-desc,.opportunity-card .opp-summary,.opportunity-card .opp-meta,.opportunity-card .opp-meta-line,.opportunity-card .opp-actions,.opportunity-card details { 
+  margin-left: 0 !important; 
+}
+/* Modifica 2: Migliorare il layout dei testi dentro i bandi */
+.opportunity-meta {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  font-size: 14px;
+  color: #555;
+  flex-wrap: wrap; /* 🔑 così sul cellulare va a capo invece di allargarsi */
+}
+@media (max-width: 768px) {
+  .opportunity-meta {
+    flex-direction: column; /* sul cellulare, uno sopra l’altro */
+    gap: 6px;
+  }
+}
+/* Meta ordinate; su mobile in colonna (vecchia classe opp-meta-line) */
+.opp-meta-line{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  font-size:14px;
+  color:#444;
+  margin:10px 0 6px;
+}
+@media (max-width: 600px){
+  .opp-meta-line{ flex-direction: column; gap:6px; }
+}
+/* Bottoni più compatti e coerenti nello stack */
+.opp-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:8px;
+}
+/* --- Niente scroll orizzontale e wrapping robusto --- */
+#chatContainer{ overflow-x: hidden; }
+.message, .aiMessage, .userMessage, .opportunity-card, .opp-summary, .short-desc, details p {
+  overflow-wrap:anywhere; 
+  word-break:break-word; 
+  white-space:pre-wrap;
+  max-width:100%;
+}
+/* (Se hai ancora il titolo "Trovate X opportunità" dentro una card) */
+.opportunity-card .opportunity-list-title{
+  font-size:16px; 
+  font-weight:700; 
+  color:#1b1b1b; 
+  margin:0 0 10px;
+}
+
+/* Vecchi stili rimossi/aggiornati */
+.opportunity-card strong {
+font-size: 1.05rem;
+color: #0b3cff;
+display: block;
+margin-bottom: 6px;
+}
+.opportunity-card .opp-meta-line {
+font-size: 0.85rem;
+color: #555;
+margin-bottom: 8px;
+display: flex;
+gap: 12px;
+}
+.opportunity-card .opp-summary {
+font-size: 0.9rem;
+line-height: 1.4;
+color: #333;
+margin: 8px 0;
+}
+.opportunity-card .opp-actions {
+margin-top: 10px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+}
+.opportunity-card .opp-actions button,.opportunity-card .opp-actions a {
+background: linear-gradient(135deg, #0b6cff, #4f9eff);
+color: #fff;
+padding: 6px 14px;
+border-radius: 8px;
+font-size: 0.85rem;
+font-weight: 600;
+text-decoration: none;
+transition: background 0.2s ease;
+}
+.opportunity-card .opp-actions button:hover,.opportunity-card .opp-actions a:hover {
+background: #084dcc;
+}
+/* Bordo laterale colorato */
+.opp-border-hint { display: none !important; }
+/* Icona hint */
+.opp-icon-hint {
+position: absolute; top: var(--s2); left: 15px;
+font-size: 18px; line-height: 1;
+color: rgba(0, 0, 0, 0.2);
+}
+
+/* INPUT STICKY */
+#inputContainer{
+position:sticky; bottom:0; display:flex; gap:var(--s2);
+padding:var(--s3) var(--s4); background:var(--card); border-top:1px solid #eaeef6;
+width: 100%;
+}
+#domandaInput:focus{ border-color:#b6ccff; box-shadow:0 0 0 3px rgba(11,108,255,.12); }
+/* === HEADER FISSO === */
+/* HEADER MODERNO (AGGIORNATO CON GRADIENT) */
+.header-top {
+position: fixed;
+top: 0; left: 0; right: 0;
+height: var(--header-h);
+/* Modifica 4: Portare l’header fino in cima (zona notch) */
+padding-top: env(safe-area-inset-top); 
+background: linear-gradient(90deg, #0b6cff, #0056d8);
+color: #fff;
+
+box-shadow: 0 4px 12px rgba(0,0,0,.15);
+backdrop-filter: blur(6px);
+z-index: 100;
+display: flex; align-items: center; justify-content: space-between;
+padding-left: var(--gutter);
+padding-right: var(--gutter);
+opacity: 0;
+pointer-events: none;
+transition: opacity 1s ease;
+}
+.header-top.active {
+opacity: 1;
+pointer-events: auto;
+}
+.header-brand {
+display: flex; align-items: center; gap: 10px;
+font-weight: 700; font-size: 20px; color: white;
+letter-spacing: 0.5px;
+text-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+/* NAV BUTTONS */
+.header-actions {
+display: flex; gap: 16px;
+}
+.header-actions button {
+background: rgba(255,255,255,0.1);
+border-radius: 8px;
+padding: 6px 12px;
+color: white;
+border: none;
+font-size: 14px;
+cursor: pointer;
+transition: background 0.2s;
+}
+.header-actions button:hover {
+background: rgba(255,255,255,0.25);
+}
+/* MOBILE MENU */
+.menu-toggle {
+display: none;
+font-size: 22px;
+background: none;
+border: none;
+color: white;
+cursor: pointer;
+}
+.mobile-menu {
+display: none;
+position: absolute;
+top: var(--header-h);
+right: 0;
+background: white;
+border-radius: 0 0 12px 12px;
+box-shadow: 0 6px 12px rgba(0,0,0,.15);
+padding: 12px;
+flex-direction: column;
+gap: 10px;
+}
+.mobile-menu.active {
+display: flex;
+}
+/* CHAT MARGINI SU MOBILE (AGGIORNATO) */
+@media (max-width: 700px) {
+.header-actions { display: none; }
+.menu-toggle { display: block; }
+#chatCard {
+border-radius: 18px; /* Leggermente più arrotondato */
+margin: 14px auto 8px; /* AGGIORNATO: spazio extra sotto header */
+width: calc(100% - 16px); /* 100% - (8px * 2) di margin */
+height: calc(100dvh - var(--header-h) - 40px); /* spazio estetico */
+padding: 12px; /* Meno padding interno per layout mobile */
+}
+.chat-message { /* NUOVA CLASSE PER I MESSAGGI (richiede modifica JS) */
+font-size: 0.95rem;
+line-height: 1.4;
+}
+}
+/* === AVATAR AI CENTRALE (AGGIORNATO) === */
+.aidit-avatar-center {
+position: absolute; left: 50%; top: calc(var(--header-h) - 30px);
+width: 60px; height: 60px; border-radius: 50%;
+background: radial-gradient(circle at 50% 40%, #0b6cff 40%, #fff 70%);
+border:2px solid rgba(255,255,255,.7);
+box-shadow:0 0 12px rgba(11,108,255,0.4);
+animation: breathe 3s ease-in-out infinite, float 4s ease-in-out infinite;
+cursor: default;
+z-index: 101;
+transform: translateX(-50%); /* Base per animazione */
+transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+
+/* Occhi dinamici */
+.aidit-avatar-center::before, .aidit-avatar-center::after {
+content:"";
+position:absolute;
+top:35%;
+width:8px;
+height:8px;
+background:white;
+border-radius:50%;
+box-shadow:0 0 6px rgba(255,255,255,.8);
+animation: blinkEyes 6s infinite, eyeMove 8s infinite; /* 👈 doppia animazione */
+transform-origin: 50% 50%;
+}
+.aidit-avatar-center::before { left:25%; }
+.aidit-avatar-center::after { right:25%; }
+@keyframes blinkEyes {
+0%, 95%, 100% { transform:scaleY(1); }
+97% { transform:scaleY(0.1); }
+}
+@keyframes eyeMove {
+0%, 100% { transform: translate(0,0); }
+25% { transform: translate(2px, 0); }
+50% { transform: translate(-2px, 1px); }
+75% { transform: translate(1px, -1px); }
+}
+/* Animazione Float (IDLE) */
+@keyframes float {
+0%,100% { transform:translateX(-50%) translateY(0); }
+50% { transform:translateX(-50%) translateY(-3px); }
+}
+/* Animazione Respiro (IDLE) */
+@keyframes breathe {
+0%,100% { box-shadow:0 0 12px rgba(11,108,255,0.4);}
+50% { box-shadow:0 0 24px rgba(11,108,255,0.8);}
+}
+/* Animazione Parlata (TALKING) - Sovrascrive IDLE */
+.aidit-avatar-center.talking {
+animation: pulse 0.6s infinite;
+transform: translateX(-50%) scale(1.1);
+box-shadow: 0 0 24px var(--primary);
+}
+@keyframes pulse {
+0%,100% { transform:translateX(-50%) scale(1); filter:brightness(1); }
+50% { transform:translateX(-50%) scale(1.1); filter:brightness(1.3); }
+}
+/* Animazione Highlight (Opportunità Trovata) */
+.aidit-avatar-center.highlight{
+box-shadow:0 0 28px rgba(36,161,72,.85), 0 0 0 4px rgba(36,161,72,.15);
+animation: pulse 0.6s infinite;
+}
+/* MODAL OVERLAY */
+.modal-overlay {
+position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+display: flex; align-items: center; justify-content: center; z-index: 9000;
+opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+}
+.modal-overlay.active { opacity: 1; pointer-events: auto; }
+.modal-content {
+background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto;
+padding: var(--s4); transform: translateY(20px); transition: transform 0.3s ease;
+}
+.modal-overlay.active .modal-content { transform: translateY(0); }
+/* INTRO FADE (AGGIORNATO: durata 4s) */
+.intro {
+position: fixed; inset:0; display:flex; align-items:center; justify-content:center;
+/* Background forzato pieno, come richiesto */
+background:linear-gradient(135deg,#0b6cff,#3d8bff) !important;
+color:white; z-index:10000;
+opacity:1; pointer-events:auto;
+/* Modifica 5: Intro Fade-in/out */
+transition: opacity 1s ease; 
+}
+/* Effetto fade-out per intro */
+.intro.fade-out {
+/* Modifica 5: Intro Fade-in/out */
+opacity: 0;
+animation: none; /* Rimuoviamo l'animazione keyframe precedente per usare la transizione */
+}
+
+/* Testo dinamico intro (AGGIUNTO STILE) */
+.intro-title {
+font-family: 'Montserrat Alternates', sans-serif;
+font-size: 2.4rem;
+font-weight: 800;
+letter-spacing: 1px;
+color: #fff;
+text-shadow: 0 0 6px #0b6cff, 0 0 12px #4f9eff, 0 0 20px #6ab7ff;
+animation: glowPulse 2s infinite alternate ease-in-out;
+}
+@keyframes glowPulse {
+from { text-shadow: 0 0 6px #0b6cff, 0 0 12px #4f9eff; }
+to { text-shadow: 0 0 12px #3d8bff, 0 0 24px #a6d1ff, 0 0 40px #fff; }
+}
+#typingText {
+color: #fff;
+font-size: 1.1rem;
+text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+}
+/* Contenitore Avatar nell'Intro */
+#introAvatar {
+/* L'avatar nell'intro deve essere al centro e grande */
+position: absolute;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%) scale(4); /* Inizia grande */
+width: 60px; height: 60px; /* Le dimensioni finali */
+transition: none; /* Rimuoviamo la transizione di default per l'animazione */
+animation: introAvatarArrival 2s ease-in-out forwards;
+}
+
+/* Animazione: Avatar Arriva e Rimpicciolisce */
+@keyframes introAvatarArrival {
+0% { transform: translate(-50%, -50%) scale(4); opacity: 1; top: 50%; }
+60% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; top: calc(50% + 20px); }
+80% { top: calc(var(--header-h) - 30px); transform: translate(-50%, 0) scale(1.0); opacity: 1; }
+100% { top: calc(var(--header-h) - 30px); transform: translateX(-50%) scale(1.0); opacity: 0; } /* Opacity 0 per permettere l'apparizione dell'avatar header */
+}
+
+/* Animazione Fade-out del testo/overlay */
+@keyframes introFade {
+0% {opacity:1;}
+90% {opacity:1;}
+100% {opacity:0; pointer-events:none;}
+}
+
+/* RESPONSIVE AGGIORNATO PER MOBILE */
+@media (max-width: 600px) {
+body {
+padding: 0;
+}
+.container {
+/* Rimuove il padding in alto per non creare spazio vuoto sopra la chat quando attiva */
+padding-top: var(--header-h);
+padding-bottom: 0;
+gap: var(--s2); /* NUOVO: Meno spazio verticale */
+}
+.chat-header h1 {
+font-size: 16px; /* NUOVO: Titolo più piccolo */
+}
+.main-content {
+height: 100dvh; /* Occupa tutta l'altezza su mobile */
+}
+/* Qui ho rimosso il media query precedente che metteva i border-radius a 0 su mobile, perché è stato sostituito dal blocco sopra:
+#chatCard {
+border-radius: 0;
+height: calc(100dvh - var(--header-h));
+}
+Quello che segue è il nuovo blocco per mobile (max-width: 700px) richiesto che sovrascrive il precedente per #chatCard:
+*/
+.chat-header h1 {
+font-size: 16px; /* NUOVO: Titolo più piccolo */
+}
+.main-content {
+height: 100dvh; /* Occupa tutta l'altezza su mobile */
+}
+#chatContainer {
+padding: 12px; /* Padding compatto per chat container */
+}
+.userMessage, .aiMessage {
+max-width: 95%; /* Lascia un piccolo margine */
+font-size: 14px;
+padding: 10px 14px;
+}
+.opportunity-card {
+padding: 16px 18px; /* Più spazio interno */
+font-size: 14px;
+line-height: 1.5;
+}
+.opportunity-card p,
+.opportunity-card .short-desc,
+.opportunity-card .opp-summary {
+font-size: 14px;
+margin-top: 8px;
+margin-bottom: 8px;
+}
+.opp-actions {
+margin-top: 10px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+}
+#aiditFeatures {
+font-size: 14px;
+padding: 10px;
+}
+}
+/* Nascondi del tutto messaggi vuoti se mai finissero nel DOM (Kill-switch CSS) */
+#chatContainer .message:empty { display:none !important; margin:0 !important; padding:0 !important; }
+#chatContainer .aiMessage:empty { display:none !important; padding:0 !important; }
+</style>
+</head>
+<body class="pre-intro">
+<header class="header-top">
+<div class="header-brand">AIDIT</div>
+
+<div class="header-actions">
+<button id="btnInfo">ℹ️ Info</button>
+<button id="btnProfile">👤 Profilo</button>
+</div>
+
+<button id="menuToggle" class="menu-toggle">☰</button>
+<div id="mobileMenu" class="mobile-menu">
+<button id="btnInfoMobile">ℹ️ Info</button>
+<button id="btnProfileMobile">👤 Profilo</button>
+</div>
+
+<div id="aiditAvatar" class="aidit-avatar-center" style="opacity:0;"></div>
+</header>
+
+<div id="intro" class="modal-overlay intro-overlay active" style="opacity:1; pointer-events:auto; transition: opacity 1s ease;">
+<div class="modal-content" style="max-width:500px; text-align:center; box-shadow:none; background:transparent; transform:none;">
+<div id="introAvatar" class="aidit-avatar-center" style="position:fixed; transform:translate(-50%, -50%) scale(4); z-index: 10001; opacity: 1;"></div>
+<div style="opacity: 0; animation: fadeIn 0.8s ease-out 1.5s forwards;">
+<h2 class="intro-title" style="margin:16px 0 6px; font-size:1.6rem;">
+🤖 Il tuo Agente <b>AIDIT</b> ti dà il benvenuto!
+</h2>
+<div id="typingText" style="min-height: 20px;"></div>
+</div>
+</div>
+</div>
+<style>
+/* Modifica 5: Intro Fade-in/out (intro) */
+.intro {
+  opacity: 1;
+  transition: opacity 1s ease;
+}
+.intro.fade-out {
+  opacity: 0;
+}
+.main-content.fade-in {
+  opacity: 1;
+  transition: opacity 1.5s ease;
+}
+@keyframes fadeIn { 100% { opacity: 1; } }
+</style>
+
+<div id="profileModal" class="modal-overlay">
+<div class="modal-content">
+<h1 id="modalTitle" style="display:inline-block;">Gestione Profilo</h1>
+<div class="card" style="box-shadow:none; padding:0;">
+<h2 style="font-size:18px; margin:var(--s4) 0 var(--s3);">Accesso</h2>
+<div class="col">
+<input id="email" type="email" placeholder="Email aziendale" aria-label="Email aziendale" />
+<input id="password" type="password" placeholder="Password" aria-label="Password" />
+<div class="row">
+<button id="btnLogin">Accedi</button>
+<button id="btnRegister" class="btn-success">Registrati</button>
+</div>
+<button id="btnGoogle" class="btn-google">Accedi con Google</button>
+<div class="row" style="justify-content:space-between; align-items:center;">
+<a href="#" id="btnForgot" style="font-size:14px; color:var(--primary);">Password dimenticata?</a>
+<button id="btnLogout" class="btn-secondary">Esci</button>
+</div>
+<div id="authStatus" class="muted" style="margin-top:var(--s1);">Stato: non autenticato</div>
+<div id="authError" class="error"></div>
+</div>
+</div>
+
+<div class="card" id="profileCard" style="box-shadow:none; padding:0; margin-top: var(--s4); border-top:1px solid #eee;">
+<h2 style="font-size:18px; margin:var(--s4) 0 var(--s3);">Profilo Aziendale</h2>
+<div class="col">
+<input id="companyName" placeholder="Nome azienda" aria-label="Nome azienda" />
+<select id="companySector" aria-label="Settore aziendale">
+<option value="">Seleziona Settore</option>
+<option value="trasporti">Trasporti</option>
+<option value="turismo">Turismo</option>
+<option value="manifattura">Manifattura</option>
+<option value="digitale">Digitale</option>
+</select>
+<select id="companyRegion" aria-label="Regione">
+<option value="">Seleziona Regione</option>
+<option value="Trentino">Trentino</option>
+<option value="Lombardia">Lombardia</option>
+<option value="Veneto">Veneto</option>
+<option value="Piemonte">Piemonte</option>
+</select>
+<select id="companySize" aria-label="Dimensione aziendale">
+<option value="PMI">PMI</option>
+<option value="micro">Micro</option>
+<option value="mid">Mid</option>
+<option value="enterprise">Enterprise</option>
+</select>
+<button id="btnSaveProfile" class="btn-info" aria-label="Salva profilo">Salva profilo</button>
+<div id="profileStatus" class="muted"></div>
+</div>
+<div id="changePassForm" class="col" style="margin-top:var(--s4); border-top:1px solid #eee; padding-top:var(--s3); gap:var(--s2); display:none;">
+<h3 style="font-size:16px; margin:0;">Cambia Password</h3>
+<input id="newPassword" type="password" placeholder="Nuova password" aria-label="Nuova password" />
+<input id="currentPassword" type="password" placeholder="Password attuale (per conferma)" aria-label="Password attuale per conferma" />
+<button id="btnChangePass" class="btn-dark">Aggiorna Password</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="infoModal" class="modal-overlay">
+<div class="modal-content">
+<h2>ℹ️ AIDIT ti aiuta a:</h2>
+<ul style="list-style:none; padding:0; margin:0; line-height:1.8;">
+<li>🚀 Scoprire in tempo reale bandi e incentivi mirati al tuo settore e regione</li>
+<li>📊 Ricevere analisi sintetiche e report chiari</li>
+<li>📅 Non perdere scadenze grazie ai promemoria</li>
+<li>🤖 Chiedere chiarimenti pratici sui bandi</li>
+<li>📈 Tenere aggiornata l’azienda su nuove opportunità</li>
+</ul>
+<div style="text-align:right; margin-top:20px;">
+<button id="closeInfo" class="btn-secondary">Chiudi</button>
+</div>
+</div>
+</div>
+
+<div class="main-content hidden">
+<div class="container">
+<div class="col" id="chatCol">
+<div class="card" id="chatCard">
+<div class="chat-header-wrapper">
+<div class="chat-header">
+<h1 style="margin-bottom:0;">Chat con <span class="chat-badge">AIDIT</span></h1>
+<div style="font-size:13px; color:var(--muted); display:flex; align-items:center; gap:var(--s1);">
+<span style="width:8px; height:8px; border-radius:50%; background:#27c93f; box-shadow:0 0 0 3px rgba(39,201,63,.2);"></span>
+Online - Pronto
+</div>
+</div>
+<div class="status-line"></div>
+</div>
+<div id="chatContainer" role="log" aria-live="polite"></div>
+<div id="inputContainer">
+<input type="text" id="domandaInput" placeholder="Scrivi qui la tua domanda..." aria-label="Scrivi la tua domanda" />
+<button id="sendBtn" aria-label="Invia messaggio">Invia</button>
+</div>
+<div id="chatError" class="error" style="margin-top:var(--s1);"></div>
+<div id="chatStatus" class="muted" style="margin-top:var(--s1);">Connesso. Scrivi un messaggio.</div>
+</div>
+</div>
+</div>
+
+<div id="aiditFeatures" style="padding:30px 20px; font-size:15px; color:#333; line-height:1.6; text-align:center; max-width:800px; margin:40px auto; display:none;">
+<p><b>AIDIT</b> ti aiuta a:</p>
+<ul style="list-style:none; padding:0; margin:0; line-height:1.8;">
+<li>🚀 Scoprire in tempo reale bandi e incentivi mirati al tuo settore e regione</li>
+<li>📊 Ricevere analisi sintetiche e report chiari</li>
+<li>📅 Non perdere scadenze grazie ai promemoria</li>
+<li>🤖 Chiedere chiarimenti pratici sui bandi</li>
+<li>📈 Tenere aggiornata l’azienda su nuove opportunità</li>
+</ul>
+</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+getFirestore, doc, getDoc, setDoc, collection, query, orderBy, onSnapshot,
+getDocs, deleteDoc, where
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+createUserWithEmailAndPassword, signOut,
+GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail,
+updatePassword, reauthenticateWithCredential, EmailAuthProvider
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBcKUUzm8FCFkH5XvF95rs5j5NhglF2A0A",
+authDomain: "aidit-69b3f.firebaseapp.com",
+projectId: "aidit-69b3f",
+storageBucket: "aidit-69b3f.firebasestorage.app",
+messagingSenderId: "54747836725",
+appId: "1:54747836725:web:660b00e69bb1e4125e9c7c"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+let currentUid = null;
+let unsubMessages = null;
+let chatContainer, domandaInput, sendBtn;
+let latencyTimeout = null;
+let introDone = false;
+let profileComplete = false;
+
+// === TOAST API ===
+const toastWrap = document.createElement("div");
+toastWrap.className = "toast-wrap";
+document.body.appendChild(toastWrap);
+function showToast(msg, type="success"){
+const el = document.createElement("div");
+el.className = "toast " + type;
+el.textContent = msg;
+toastWrap.appendChild(el);
+setTimeout(()=> el.remove(), 3500);
+}
+/* -----------------------------------
+NORMALIZZAZIONE & UI HELPERS
+----------------------------------- */
+function normalizeValue(value) {
+if (!value) return "";
+let v = value.toString().toLowerCase().trim();
+v = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const mappings = {
+"lombardy": "lombardia", "lombardía": "lombardia", "trento": "trentino", "alto adige": "trentino", "venet": "veneto",
+"piemont": "piemonte", "marche region": "marche", "italy": "italia", "emilia romagna": "emilia-romagna", "friuli venezia giulia": "friuli-venezia-giulia",
+"toscany": "toscana", "sardegna": "sardegna", "informatica": "digitale", "information technology": "digitale", "ict": "digitale",
+"it": "digitale", "tech": "digitale", "manifactura": "manifattura", "manifacturing": "manifattura", "manufacturing": "manifattura",
+"tourism": "turismo", "hospitality": "turismo", "viaggi": "turismo", "transport": "trasporti", "logistica": "trasporti", "shipping": "trasporti",
+"ue":"europa", "eu":"europa", "europe":"europa", "european union":"europa", "nationwide":"italia", "national":"italia",
+};
+if (mappings[v]) return mappings[v];
+if (v.endsWith("s")) {
+const singular = v.slice(0, -1);
+if (mappings[singular]) return mappings[singular];
+return singular;
+}
+return v;
+}
+function capitalize(s) {
+if (!s) return "";
+return s.charAt(0).toUpperCase() + s.slice(1);
+}
+// Icone settore per le card (Punto 4)
+const SECTOR_HINT_ICONS = {
+'digitale': '💻', 'manifattura': '⚙️', 'trasporti': '🚚', 'turismo': '🏨', 'generico': '✨', '': '✨'
+};
+const SECTOR_HINT_COLORS = {
+'digitale': 'var(--sector-digitale)', 'manifattura': 'var(--sector-manifattura)',
+'trasporti': 'var(--sector-trasporti)', 'turismo': 'var(--sector-turismo)'
+};
+
+// UI Feedback scrittura
+function showTypingIndicator() {
+const existing = document.getElementById("typingIndicator");
+if (existing) return;
+const typing = document.createElement("div");
+typing.className = "typing-indicator";
+typing.id = "typingIndicator";
+typing.innerHTML = `<span></span><span></span><span></span>`;
+if (chatContainer) {
+chatContainer.appendChild(typing);
+chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+const avatar = document.getElementById("aiditAvatar");
+if (avatar) avatar.classList.add("talking");
+if (latencyTimeout) clearTimeout(latencyTimeout);
+latencyTimeout = setTimeout(()=>{
+if(document.getElementById("typingIndicator")) {
+addMessageFull({sender:"sys", text:"⌛ AIDIT sta ancora elaborando la risposta..."});
+}
+}, 3000);
+}
+function removeTypingIndicator() {
+const typing = document.getElementById("typingIndicator");
+if (typing) typing.remove();
+// NUOVO: Rimuove i messaggi "sys" di elaborazione dopo la risposta di AIDIT
+document.querySelectorAll(".sys").forEach(el => {
+if (el.textContent.includes("sta ancora elaborando")) {
+el.remove();
+}
+});
+
+const avatar = document.getElementById("aiditAvatar");
+if (avatar) avatar.classList.remove("talking");
+if (latencyTimeout) clearTimeout(latencyTimeout);
+}
+// Simula typing intro (Punto 4: Intro dinamico)
+const introTextEl = document.getElementById("typingText");
+const introMessages = ["AIDIT si connette per te...", "Analizzando 12,000+ bandi...", "Caricamento profilo aziendale..."];
+let introIndex = 0;
+
+function typeIntroMessage() {
+if (!introTextEl) return;
+const message = introMessages[introIndex % introMessages.length];
+let i = 0;
+introTextEl.textContent = "";
+const typingInterval = setInterval(() => {
+if (i < message.length) {
+introTextEl.textContent += message.charAt(i);
+i++;
+} else {
+clearInterval(typingInterval);
+introIndex++;
+// Non chiamare typeIntroMessage ricorsivamente, l'animazione di intro è finita.
+}
+}, 50);
+}
+
+
+// ---- Helper per riattaccare i riferimenti UI della Chat ----
+function attachChatUIReferences() {
+chatContainer = document.getElementById("chatContainer");
+chatContainer.setAttribute("role", "log");
+chatContainer.setAttribute("aria-live", "polite");
+domandaInput = document.getElementById("domandaInput");
+sendBtn = document.getElementById("sendBtn");
+
+sendBtn.onclick = () => { sendQuestion(); };
+domandaInput.addEventListener("keypress", (e) => {
+if (e.key === "Enter" && domandaInput.value.trim()) {
+e.preventDefault();
+sendQuestion();
+}
+});
+}
+
+/* NUOVA FUNZIONE: Carica e mostra i bandi (sostituisce il batch) */
+async function loadAndRenderOpportunities(matchedOpps) {
+  if (!chatContainer || !matchedOpps || matchedOpps.length === 0) return;
+  addMessageFull({ sender:"system", type:"opportunity-batch", matched: matchedOpps }, false);
+}
+
+// ---- Renderer messaggi (MODIFICATO per isNew e type:"welcome") ----
+function addMessageFull(m, isNew = false) {
+if (!chatContainer) return;
+// Controllo se un elemento esiste già (per evitare duplicati nello snapshot)
+const existingElement = document.getElementById(`msg-${m.id}`);
+if (existingElement) {
+return;
+}
+// 🚫 Filtro messaggi "0 opportunità" e/o vuoti (solo chat normali) (MODIFICA 1)
+const isOpp = m.type === "opportunity";
+const rawText = typeof m.text === "string" ? m.text : "";
+const cleanText = rawText.replace(/\u200B/g, "").trim(); // rimuove zero-width & spazi
+//if (!isOpp && m.type !== "welcome" && m.sender !== "sys") {
+//if (/^📊\s*Trovate 0 opportunità/i.test(cleanText) || cleanText.length === 0) {
+// se c'era l'indicatore di typing, toglilo per sicurezza
+// if (document.getElementById("typingIndicator")) removeTypingIndicator();
+// return; // non creare nessun nodo → niente spazio
+//}
+//}
+const d = document.createElement("div");
+d.classList.add("message");
+if (m.id) d.id = `msg-${m.id}`; // Aggiungi ID per tracciamento
+
+const getFirstUrl = (str) => {
+if (!str) return "";
+const match = str.match(/https?:\/\/[^\s)]+/i);
+return match ? match[0] : "";
+};
+if (m.type === "welcome") { // NUOVO: Messaggio di Benvenuto
+d.classList.add("welcome-message");
+// MODIFICA 3: Nuovo testo di benvenuto più caldo
+d.innerHTML = `
+🌟 Benvenuto in <b>AIDIT</b>! <br>
+🤖 Sono il tuo assistente AI per bandi e opportunità aziendali.<br>
+🚀 Posso aiutarti a scoprire incentivi mirati, chiarire dubbi e tenerti sempre aggiornato.
+`;
+
+if (m.opportunityCount > 0) {
+d.innerHTML += `<br><br>📊 Ho già trovato <b>${m.opportunityCount}</b> opportunità.<br>
+<button class="show-opps-btn" data-matched-data='${JSON.stringify(m.matched || [])}'>Visualizza opportunità</button>`;
+}
+} else if (isOpp && !Array.isArray(m.matched)) {
+d.classList.add("oppMessage");
+const safeDeadline = m.meta?.deadline || m.deadline || "Scadenza n.d.";
+const safeTitle = m.title || "Nuova opportunità";
+const safeDesc = m.text || m.description || "";
+const safeUrl = (m.url && m.url.trim()) ? m.url.trim() : getFirstUrl(safeDesc);
+const safeSummary = m.meta?.aiSummary || "";
+const oppId = m.opportunityId;
+const isBatch = oppId === "batch";
+const cleanTitle = safeTitle.replace("📢 ","").trim();
+const safeSourceName = m.meta?.sourceName || "Fonte non disponibile";
+
+/* 2.a) Card singola (ramo: isOpp && !Array.isArray(m.matched)) */
+d.innerHTML = `
+  <div class="opportunity-card">
+    <h4 class="opp-title"> 📌 ${safeTitle} </h4>
+    <div class="opportunity-meta">
+      <div>⏳ Scadenza: <strong>${safeDeadline}</strong></div>
+      <div>🏛 ${safeSourceName}</div>
+    </div>
+    <p class="opp-summary">${(safeSummary || safeDesc).slice(0, 200).replace(/\n/g, ' ')}...</p>
+    <details class="opp-details"><summary>Mostra dettagli</summary><p>${safeDesc.replace(/\n/g, '<br>') || "Nessuna descrizione estesa disponibile."}</p></details>
+    <div class="opp-actions">
+      ${!isBatch ? `<button class="scopri-btn" data-opp-id="${oppId || ''}" data-opp-title="${cleanTitle}">🔎 Scopri di più</button>` : ""}
+      ${!isBatch && oppId ? `<button class="askBtn" data-opp="${oppId}" data-title="${cleanTitle}">💬 Chiedi su questo</button>` : ""}
+      ${safeUrl ? `<a href="${safeUrl}" target="_blank" class="opp-link">🔗 Apri bando</a>` : ""}
+    </div>
+  </div>`;
+  
+} else if (m.type === "opportunity-batch" && Array.isArray(m.matched) && m.matched.length > 0) {
+
+/* 2.b) Lista “batch” (ramo: m.type === "opportunity-batch" && Array.isArray(m.matched)) */
+d.classList.add("oppMessage"); let html = `
+  <div class="opportunity-card" style="box-shadow:none;">
+    <p class="opportunity-list-title">📊 Trovate ${m.matched.length} opportunità</p>
+    <div class="opportunity-list">`;
+
+m.matched.forEach((opp) => {
+  const oppId = opp.__id || opp.id || (opp.title.replace(/\s/g, '-') + Math.random().toString(36).substring(2, 6));
+  const oppTitle = opp.title || "Senza titolo";
+  const summaryText = opp.aiSummary || (opp.description || "").slice(0,120) + ((opp.description || "").length > 120 ? "..." : "");
+  const safeDeadline = opp.deadline || "Scadenza n.d.";
+  const safeSource = opp.source || opp.sourceName || "Fonte non disponibile";
+
+  html += `
+    <div class="opportunity-card">
+      <div class="opp-title" data-opp-id="${oppId}" data-opp-title="${oppTitle}" style="cursor:pointer;"><b>📌 ${oppTitle}</b></div>
+      <div class="opportunity-meta">
+        <div>⏳ Scadenza: <strong>${safeDeadline}</strong></div>
+        <div>🏛 ${safeSource}</div>
+      </div>
+      <div class="opp-summary">${summaryText}</div>
+      <div class="opp-actions">
+        <button class="scopri-btn" data-opp-id="${oppId}" data-opp-title="${oppTitle}">🔎 Scopri di più</button>
+        <button class="askBtn" data-opp="${oppId}" data-title="${oppTitle}">💬 Chiedi su questo</button>
+        ${opp.url ? `<a href="${opp.url}" target="_blank" class="opp-link">🔗 Apri bando</a>` : ""}
+      </div>
+    </div>`;
+});
+
+html += `</div></div>`;
+d.innerHTML = html;
+
+} else if (m.sender === "user") {
+d.classList.add("userMessage"); d.textContent = m.text || "(vuoto)";
+} else if (m.sender === "ai") {
+d.classList.add("aiMessage");
+if (isNew) {
+// Animazione "tipo scrittura" SOLO per messaggi nuovi
+d.innerHTML = "";
+const fullText = m.text || "(vuoto)";
+let i = 0;
+const speed = 15;
+showTypingIndicator(); // Mostra l'indicatore all'inizio della scrittura
+const writeInterval = setInterval(() => {
+if (i < fullText.length) {
+d.innerHTML = fullText.substring(0, i + 1).replace(/\n/g, "<br>");
+i++;
+chatContainer.scrollTop = chatContainer.scrollHeight;
+} else {
+clearInterval(writeInterval);
+setTimeout(removeTypingIndicator, 200); // Rimuovi solo quando finito
+}
+}, speed);
+} else {
+// Messaggi vecchi: mostro subito il testo completo
+d.innerHTML = (m.text || "(vuoto)").replace(/\n/g, "<br>");
+}
+} else {
+d.classList.add("sys"); d.textContent = m.text || "(vuoto)";
+}
+chatContainer.appendChild(d);
+chatContainer.scrollTop = chatContainer.scrollHeight;
+
+// Rimuovi typing indicator su messaggi system/opp
+if ((isOpp || m.sender === "sys") && isNew) {
+const avatar = document.getElementById("aiditAvatar");
+if (avatar){
+if (isOpp) {
+avatar.classList.add("highlight");
+setTimeout(()=>avatar.classList.remove("highlight"), 900);
+}
+setTimeout(removeTypingIndicator, 200);
+}
+}
+}
+// ---- Invio domanda (CORREZIONE COMPLETA) ----
+async function sendQuestion(domandaOverride) {
+const manual = (typeof domandaOverride === "undefined");
+const domanda = manual
+? (domandaInput.value || "").trim()
+: String(domandaOverride).trim();
+
+if (!domanda) return;
+if (!domandaInput.disabled) {
+// PUNTO 4: Reset universale dell'input
+domandaInput.value = "";
+domandaInput.focus();
+showTypingIndicator();
+domandaInput.disabled = true;
+sendBtn.disabled = true;
+} else {
+return;
+}
+
+// 1. Mostra subito il messaggio dell'utente nella chat
+//addMessageFull({ sender: "user", text: domanda }, true);
+try {
+const res = await fetch("https://us-central1-aidit-69b3f.cloudfunctions.net/api/generateAI", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ nomeAzienda: currentUid, domanda })
+});
+
+const data = await res.json();
+console.log("DEBUG risposta backend:", data);
+
+// MODIFICA 3 (pulizia generale, per sicurezza)
+removeTypingIndicator();
+
+if (!data.success) {
+// removeTypingIndicator() già chiamato prima
+addMessageFull({
+sender: "ai",
+type: "chat",
+text: "⚠️ Non sono riuscito a recuperare i dati per questa richiesta. Riprova o chiedi altro."
+}, true);
+return;
+}
+
+// 🔥 Gestione e filtro della risposta AI (MODIFICA 2)
+if (data.risposta) {
+let rispostaPulita = data.risposta.trim();
+// Rimuovi direttamente la riga inutile se c'è
+//rispostaPulita = rispostaPulita.replace(/^📊\s*Trovate 0 opportunità.*$/i, "").trim();
+// Se resta vuoto (o solo a-capo/spazi), non mostrare nulla (MODIFICA 2, parte 2)
+if (!rispostaPulita) {
+return;
+}
+
+// ✅ Mostra la risposta vera
+//addMessageFull({
+// sender: "ai",
+// type: "chat",
+// text: rispostaPulita
+//}, true);
+}
+
+} catch (e) {
+removeTypingIndicator(); // MODIFICA 3 (Errore di rete)
+showToast("Errore di rete verso la funzione cloud.", "error");
+} finally {
+domandaInput.disabled = false;
+sendBtn.disabled = false;
+domandaInput.focus();
+}
+}
+
+// ---- Riferimenti Modale/Auth (Logica omessa per brevità) ----
+const emailEl = document.getElementById("email");
+const passwordEl = document.getElementById("password");
+const btnLogin = document.getElementById("btnLogin");
+const btnRegister = document.getElementById("btnRegister");
+const btnLogout = document.getElementById("btnLogout");
+const authStatus = document.getElementById("authStatus");
+const authError = document.getElementById("authError");
+const provider = new GoogleAuthProvider();
+const btnGoogle = document.getElementById("btnGoogle");
+const btnForgot = document.getElementById("btnForgot");
+const newPasswordEl = document.getElementById("newPassword");
+const currentPasswordEl = document.getElementById("currentPassword");
+const btnChangePass = document.getElementById("btnChangePass");
+const changePassForm = document.getElementById("changePassForm");
+const btnProfile = document.getElementById("btnProfile");
+const profileModal = document.getElementById("profileModal");
+// const btnCloseModal = document.getElementById("btnCloseModal"); // RIMOSSO
+
+const profileCard = document.getElementById("profileCard");
+const companyNameEl = document.getElementById("companyName");
+const companySectorEl = document.getElementById("companySector");
+const companyRegionEl = document.getElementById("companyRegion");
+const companySizeEl = document.getElementById("companySize");
+const btnSaveProfile = document.getElementById("btnSaveProfile");
+const profileStatus = document.getElementById("profileStatus");
+// ---- Funzioni di autenticazione estesa ----
+async function reauthenticate(currentPassword) {
+if (!auth.currentUser || !auth.currentUser.email) return false;
+try {
+const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+await reauthenticateWithCredential(auth.currentUser, cred);
+return true;
+} catch (err) {
+showToast("Re-autenticazione fallita: password corrente errata.", "error");
+return false;
+}
+}
+
+btnChangePass.onclick = async () => {
+if (!auth.currentUser) return;
+const newPass = newPasswordEl.value.trim();
+const currentPass = currentPasswordEl.value.trim();
+if (newPass.length < 6) { showToast("La nuova password deve avere almeno 6 caratteri.", "error"); return; }
+if (!currentPass) { showToast("Inserisci la password corrente per confermare.", "error"); return; }
+
+try {
+if (auth.currentUser.providerData.some(p => p.providerId === 'password')) {
+const reauthSuccess = await reauthenticate(currentPass);
+if (!reauthSuccess) return;
+} else if (auth.currentUser.providerData.some(p => p.providerId === 'google.com')) {
+showToast("Per cambiare la password, disconnetti l'account Google e usa Email/Password.", "error");
+return;
+}
+
+await updatePassword(auth.currentUser, newPass);
+showToast("Password aggiornata con successo!", "success");
+newPasswordEl.value = '';
+currentPasswordEl.value = '';
+} catch (err) {
+if (err.code === 'auth/requires-recent-login') {
+showToast("Operazione sensibile. Riconnettiti e riprova.", "error");
+} else {
+showToast("Errore cambio password: " + (err.message || err.code), "error");
+}
+}
+};
+
+// ---- Logica Modale ----
+btnProfile.onclick = () => {
+profileModal.classList.add("active");
+};
+/* Rimosso btnCloseModal.onclick = () => { profileModal.classList.remove("active"); }; */
+profileModal.onclick = (e) => {
+// Se non autenticato o profilo incompleto, non permettiamo la chiusura
+if (e.target === profileModal && currentUid && profileComplete) {
+profileModal.classList.remove("active");
+}
+};
+
+function setAuthStatus(msg) { authStatus.textContent = "Stato: " + msg; }
+function setChatStatus(msg) { if(document.getElementById("chatStatus")) document.getElementById("chatStatus").textContent = msg; }
+function showAuthError(msg){
+authError.textContent = msg || "";
+if (msg) showToast(msg, "error");
+}
+
+// === REGISTA UI (NUOVO) ===
+function refreshUI(){
+const header = document.querySelector('.header-top');
+const mainApp = document.querySelector('.main-content');
+const profileModal = document.getElementById('profileModal');
+const avatar = document.getElementById('aiditAvatar');
+const modalTitle = document.getElementById('modalTitle');
+
+// 1. Stato di default: nascondi tutto tranne intro (se intro non è finita)
+// Nota: Le classi 'active' vengono rimosse qui per assicurare che la transizione funzioni
+header.classList.remove('active');
+mainApp.classList.remove('active');
+profileModal.classList.remove('active');
+avatar.style.opacity = '0';
+
+if (!introDone) {
+document.body.classList.add('pre-intro');
+return;
+}
+
+// 2. Intro finita → sblocca body
+document.body.classList.remove('pre-intro');
+
+// 3. Non autenticato o profilo incompleto → mostra solo modale
+if (!auth.currentUser || !profileComplete) {
+profileModal.classList.add('active');
+// MODIFICA 2: Messaggio più caloroso
+modalTitle.innerHTML = "👋 Benvenuto in <b>AIDIT</b>!<br>Per iniziare, crea il tuo profilo aziendale e avrai subito accesso ai bandi e opportunità su misura 🚀";
+setChatStatus("Devi autenticarti per usare AIDIT.");
+return;
+}
+
+// 4. Tutto ok → mostra app (con transizione smooth data dal CSS)
+header.classList.add('active');
+mainApp.classList.add('active');
+avatar.style.opacity = '1';
+}
+// ---- Auth listener (MODIFICATO per usare refreshUI) ----
+let introRun = false;
+onAuthStateChanged(auth, async (user) => {
+if (user) {
+currentUid = user.uid;
+setAuthStatus("autenticato come " + (user.email || currentUid));
+
+await ensureCompanyDoc(user);
+const company = await loadCompanyProfile(user.uid);
+
+profileCard.style.display = 'block';
+changePassForm.style.display = user.providerData.some(p => p.providerId === 'password') ? 'flex' : 'none';
+
+profileComplete = !!(company.sector && company.region);
+
+if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+attachChatUIReferences();
+
+if (profileComplete) {
+attachMessagesListener(user.uid);
+setChatStatus("connesso. Chiedi al tuo agente AIDIT.");
+} else {
+setChatStatus("profilo incompleto");
+}
+} else {
+currentUid = null;
+setAuthStatus("non autenticato");
+changePassForm.style.display = 'none';
+profileCard.style.display = 'none';
+profileComplete = false;
+if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+}
+
+// Aggiorna la UI in base allo stato corrente
+refreshUI();
+
+// Avvia l’intro solo la prima volta
+if (!introRun) {
+await runIntroFlow();
+introRun = true;
+}
+});
+
+// ---- Animazione Intro Dinamica (MODIFICATO per usare la nuova logica di fade-out) ----
+async function runIntroFlow() {
+if (introDone) return;
+
+const intro = document.getElementById("intro");
+const introDiv = document.querySelector("#intro > .modal-content > div:last-child"); // L'elemento con il contenuto testuale
+const main = document.querySelector('.main-content');
+
+
+typeIntroMessage(); // messaggini dinamici
+const totalDuration = 4000; // 4s richiesti
+
+// Assicurati che l'avatar nella testata appaia quando l'animazione finisce
+setTimeout(() => {
+document.getElementById("aiditAvatar").style.opacity = '1';
+}, 2000);
+
+// Modifica 3: Logica di uscita/entrata
+setTimeout(() => {
+  // fade out intro
+  intro.classList.add('fade-out');
+
+  // aspetta che l’animazione finisca
+  setTimeout(() => {
+    intro.style.display = "none";   // nasconde del tutto l’intro
+    main.classList.remove('hidden'); // mostra il main
+    main.classList.add('fade-in');   // fade in elegante
+    introDone = true; 
+    refreshUI(); // Chiama refreshUI dopo la transizione
+  }, 1000); // ⬅️ deve essere uguale al tempo del fade-out (1s)
+}, 4000); // ⬅️ quanto dura l’intro prima di svanire
+}
+
+// ---- Azioni auth (Modificate per Modale) ----
+btnLogin.onclick = async () => {
+try {
+showAuthError("");
+btnLogin.disabled = true;
+await signInWithEmailAndPassword(auth, emailEl.value.trim(), passwordEl.value.trim());
+showToast("Accesso riuscito!", "success");
+} catch (e) {
+showAuthError("Login fallito: " + (e.message || e.code));
+} finally {
+btnLogin.disabled = false;
+}
+};
+btnGoogle.onclick = async () => {
+try {
+await signInWithPopup(auth, provider);
+showToast("Accesso con Google riuscito!", "success");
+} catch (err) {
+showToast("Errore Google Login: " + err.message, "error");
+}
+};
+
+btnForgot.onclick = async () => {
+const email = emailEl.value.trim();
+if (!email) { showToast("Inserisci l'email per il reset", "error"); return; }
+try {
+await sendPasswordResetEmail(auth, email);
+showToast("Email di reset inviata a " + email, "success");
+} catch (err) {
+showToast("Errore reset: " + err.message, "error");
+}
+};
+btnRegister.onclick = async () => {
+try {
+showAuthError("");
+btnRegister.disabled = true;
+await createUserWithEmailAndPassword(auth, emailEl.value.trim(), passwordEl.value.trim());
+showToast("Registrazione completata! Accesso in corso.", "success");
+} catch (e) {
+showAuthError("Registrazione fallita: " + (e.message || e.code));
+} finally {
+btnRegister.disabled = false;
+}
+};
+btnLogout.onclick = async () => {
+try {
+await signOut(auth);
+showToast("Disconnessione effettuata.", "sys");
+} catch (_) {}
+};
+
+// ---- Company doc ----
+async function ensureCompanyDoc(user, forceCreate = false) {
+const ref = doc(db, "companies", user.uid);
+const snap = await getDoc(ref);
+
+if (!snap.exists() || forceCreate) {
+if (user.email) {
+const q = query(collection(db, "companies"), where("email", "==", user.email));
+const results = await getDocs(q);
+for (const d of results.docs) {
+if (d.id !== user.uid) { await deleteDoc(doc(db, "companies", d.id)); }
+}
+}
+await setDoc(ref, {
+name: (user.email || "Azienda").split("@")[0],
+email: user.email || "",
+sector: "",
+region: "",
+size: "PMI",
+updatedAt: new Date().toISOString()
+}, { merge: true });
+}
+}
+
+async function loadCompanyProfile(uid) {
+const ref = doc(db, "companies", uid);
+const snap = await getDoc(ref);
+const data = snap.data() || {};
+companyNameEl.value = data.name || "";
+companySectorEl.value = data.sector || "";
+companyRegionEl.value = data.region || "";
+companySizeEl.value = data.size || "PMI";
+return data;
+}
+
+// ---- Salvataggio profilo (MODIFICATO per usare refreshUI) ----
+btnSaveProfile.onclick = async () => {
+if (!currentUid) return;
+const newSector = companySectorEl.value;
+const newRegion = companyRegionEl.value;
+
+if (!newSector || !newRegion) {
+profileStatus.textContent = "Seleziona Settore e Regione!";
+showToast("Seleziona Settore e Regione!", "error");
+return;
+}
+btnSaveProfile.disabled = true;
+profileStatus.textContent = "Salvataggio...";
+
+const normalizedSector = normalizeValue(newSector);
+const normalizedRegion = normalizeValue(newRegion);
+
+try {
+await setDoc(doc(db, "companies", currentUid), {
+name: companyNameEl.value.trim(),
+sector: normalizedSector,
+region: normalizedRegion,
+size: companySizeEl.value,
+updatedAt: new Date().toISOString()
+}, { merge: true });
+showToast("Profilo salvato correttamente!", "success");
+profileStatus.textContent = "Profilo salvato ✓";
+
+if (normalizedSector && normalizedRegion) {
+profileComplete = true;
+attachChatUIReferences();
+attachMessagesListener(currentUid);
+setChatStatus("connesso. Chiedi al tuo agente AIDIT.");
+
+// Chiudi modale e mostra app SOLO tramite il regista UI
+refreshUI();
+}
+} catch (e) {
+profileStatus.textContent = "Errore salvataggio profilo.";
+showToast("Errore durante il salvataggio del profilo.", "error");
+} finally {
+btnSaveProfile.disabled = false;
+}
+};
+
+// ---- Listener messaggi (MANTENUTO) ----
+function safeParseIso(value) {
+if (typeof value === "string" && value.length) {
+const t = Date.parse(value);
+return Number.isNaN(t) ? 0 : t;
+}
+return 0;
+}
+function sortKeyFromRow(row) {
+const ca = row?.createdAt;
+if (ca && typeof ca.toMillis === "function") return ca.toMillis();
+return safeParseIso(row?.createdAtLocal);
+}
+
+function attachMessagesListener(companyId) {
+if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+const messagesRef = collection(db, "companies", companyId, "messages");
+try {
+const q1 = query(messagesRef, orderBy("createdAt"));
+// MODIFICATO: Uso docChanges() per distinguere i messaggi
+unsubMessages = onSnapshot(q1, (snapshot) => {
+if (!chatContainer) return;
+
+// Se è il primo snapshot (caricamento iniziale), pulisci l'intera chat
+if (chatContainer.children.length === 0 && snapshot.docs.length > 0) {
+// Ricarica tutti i messaggi VECCHI (isNew=false)
+snapshot.docs.forEach(docSnap => addMessageFull({ id: docSnap.id, ...docSnap.data() }, false));
+} else {
+// Elabora solo i cambiamenti successivi
+snapshot.docChanges().forEach(change => {
+// MODIFICA 3 (Filtro dei messaggi vuoti in arrivo)
+if (change.type === "added") {
+const msg = { id: change.doc.id, ...change.doc.data() };
+
+// Solo per chat generiche (non opp, non welcome, non sys)
+const isOpp = msg.type === "opportunity";
+const rawText = typeof msg.text === "string" ? msg.text : "";
+const cleanText = rawText.replace(/\u200B/g, "").trim();
+
+// 🚫 filtra "0 opportunità" e/o vuoti
+//if (!isOpp && msg.type !== "welcome" && msg.sender !== "sys") {
+//if (/^📊\s*Trovate 0 opportunità/i.test(cleanText) || cleanText.length === 0) {
+// if (document.getElementById("typingIndicator")) removeTypingIndicator();
+// return;
+//}
+//}
+addMessageFull(msg, true);
+}
+});
+}
+}, (err) => {
+console.error("Listener error q1:", err);
+if (unsubMessages) { unsubMessages(); }
+// Fallback logica non implementata nella richiesta, ma lo mantengo per robustezza
+// In questo caso, potremmo usare una logica più semplice (come nel codice originale)
+// ma per mantenere il focus sulla soluzione, la logica è stata spostata in alto.
+});
+
+} catch (e) {
+// Fallback meno reattivo, ma mostra tutto
+const messagesRefFallback = collection(db, "companies", companyId, "messages");
+unsubMessages = onSnapshot(messagesRefFallback, (snapshot) => {
+if (!chatContainer) return;
+chatContainer.innerHTML = "";
+if (snapshot.empty) { addMessageFull({ type: "system", text: "Nessun messaggio. Scrivi qualcosa…" }, false); return; }
+const rows = snapshot.docs.map(d => ({ id: d.id, ...(d.data()||{}) }));
+rows.sort((a,b) => sortKeyFromRow(a) - sortKeyFromRow(b));
+// Ricarica tutto staticamente in caso di fallback
+rows.forEach(m => addMessageFull(m, false));
+}, (err) => {
+addMessageFull({ type: "system", text: "Errore nel leggere i messaggi." }, false);
+showToast("Errore nel caricamento dei messaggi di chat.", "error");
+});
+}
+}
+
+
+// Listener globale per i bottoni "Chiedi su questo" (.askBtn) e "Scopri di più" (.scopri-btn)
+document.addEventListener("click", (e) => {
+const getOppData = (target) => {
+const oppId = target.getAttribute("data-opp") || target.getAttribute("data-opp-id");
+const oppTitle = target.getAttribute("data-title") || target.getAttribute("data-opp-title");
+return { oppId, oppTitle };
+}
+if (e.target.matches(".askBtn")) {
+const { oppId, oppTitle } = getOppData(e.target);
+const cleanedTitle = oppTitle ? `"${oppTitle}"` : "questo bando";
+sendQuestion(`Mi servono dettagli pratici su ${cleanedTitle}. OppID:${oppId}`);
+}
+else if (e.target.matches(".scopri-btn")) {
+const { oppId, oppTitle } = getOppData(e.target);
+sendQuestion(`Dettagli bando "${oppTitle}". OppID:${oppId}`);
+}
+else if (e.target.closest(".opp-title") && e.target.closest(".opp-title").matches(".opp-title b")) {
+const titleDiv = e.target.closest(".opp-title");
+const oppId = titleDiv.getAttribute("data-opp-id");
+const oppTitle = titleDiv.getAttribute("data-opp-title");
+if (oppId) {
+sendQuestion(`Dettagli bando "${oppTitle}". OppID:${oppId}`);
+}
+}
+else if (e.target.matches(".show-opps-btn")) {
+// Logica per mostrare i bandi on-demand
+const matchedDataAttr = e.target.getAttribute('data-matched-data');
+try {
+const matchedOpps = JSON.parse(matchedDataAttr);
+if (matchedOpps && matchedOpps.length > 0) {
+// Passiamo i dati all'implementazione di rendering opportuna
+loadAndRenderOpportunities(matchedOpps);
+e.target.remove(); // Rimuoviamo il bottone dopo il click
+}
+} catch (error) {
+showToast("Errore nel caricare le opportunità.", "error");
+console.error("Errore nel parsing dei dati delle opportunità:", error);
+}
+}
+});
+
+// === INFO MODAL ===
+const infoModal = document.getElementById("infoModal");
+const btnInfo = document.getElementById("btnInfo");
+const btnInfoMobile = document.getElementById("btnInfoMobile");
+const closeInfo = document.getElementById("closeInfo");
+
+btnInfo.onclick = () => infoModal.classList.add("active");
+btnInfoMobile.onclick = () => infoModal.classList.add("active");
+closeInfo.onclick = () => infoModal.classList.remove("active");
+
+// === MOBILE MENU ===
+const menuToggle = document.getElementById("menuToggle");
+const mobileMenu = document.getElementById("mobileMenu");
+
+menuToggle.onclick = () => {
+mobileMenu.classList.toggle("active");
+};
+const btnProfileMobile = document.getElementById("btnProfileMobile");
+
+btnProfileMobile.onclick = () => {
+profileModal.classList.add("active");
+mobileMenu.classList.remove("active"); // chiudi la tendina dopo il click
+};
+</script>
+</body>
+</html>

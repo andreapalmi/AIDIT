@@ -1,0 +1,162 @@
+[
+  {
+    "id": "confindustria-eu-bandi",
+    "name": "Confindustria – Bandi e Programmi EU",
+    "url": "https://www.confindustria.it/bandi-e-programmi-eu",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-formazione-bandi",
+    "name": "Servizi Confindustria – Bandi Formazione",
+    "url": "https://www.serviziconfindustria.it/it/formazione-bandi",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-veneto-agevolazioni",
+    "name": "Confindustria Veneto Est – Agevolazioni",
+    "url": "https://www.confindustriavenest.it/aree-tematiche/agevolazioni",
+    "parser": "html_list",
+    "region": "veneto",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-an-bando-ricerca",
+    "name": "Confindustria AN – Bando industrializzazione ricerca",
+    "url": "https://www.confindustria.an.it/nuovo-bando-per-progetti-di-industrializzazione-dei-risultati-della-ricerca/",
+    "parser": "html_list",
+    "region": "marche",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-eu-bandi",
+    "name": "Confindustria – Bandi e Programmi EU",
+    "url": "https://www.confindustria.it/bandi-e-programmi-eu",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-lombardia-bandi",
+    "name": "Confindustria Lombardia – Bandi e Informazioni",
+    "url": "https://confindustria.lombardia.it/cluster/bandi-e-informazioni",
+    "parser": "html_list",
+    "region": "lombardia",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-an-nuovi-bandi-regionali",
+    "name": "Confindustria Ancona – Nuovi Bandi Regionali",
+    "url": "https://www.confindustria.an.it/nuovi-bandi-regionali/",
+    "parser": "html_list",
+    "region": "marche",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-an-opportunita-e-incentivi",
+    "name": "Confindustria Ancona – Opportunità e Incentivi",
+    "url": "https://www.confindustria.an.it/opportunita-ed-incentivi-per-le-imprese-4/",
+    "parser": "html_list",
+    "region": "marche",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-emr-bandi-finanziamenti",
+    "name": "Confindustria Emilia-Romagna – Bandi e Finanziamenti",
+    "url": "https://www.confind.emr.it/bandi-e-finanziamenti",
+    "parser": "html_list",
+    "region": "emilia-romagna",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-centro-nord-sardegna-bandi",
+    "name": "Confindustria Centro Nord Sardegna – Bandi",
+    "url": "https://www.confindustriacentronordsardegna.it/menu/bandi/bandi-in-evidenza/bandi-regionali",
+    "parser": "html_list",
+    "region": "sardegna",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-cuneo-bandi-pnrr",
+    "name": "Confindustria Cuneo – News Bandi & PNRR",
+    "url": "https://www.confindustriacuneo.it/servizio/credito-finanza-agevolata/news-bandi-pnrr/",
+    "parser": "html_list",
+    "region": "piemonte",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-toscana-nord-bandi",
+    "name": "Confindustria Toscana Nord – Bandi e Agevolazioni",
+    "url": "https://www.confindustriatoscananord.it/news-eventi/news/10/news-mat",
+    "parser": "html_list",
+    "region": "toscana",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-life-calls",
+    "name": "Confindustria – Bandi LIFE (EU)",
+    "url": "https://www.confindustria.it/en/eu-tenders/call-life-circular-economy-and-quality-of-life-2025",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-life-transition",
+    "name": "Confindustria – LIFE Transition to Clean Energy 2025",
+    "url": "https://www.confindustria.it/en/eu-tenders/call-life-transition-to-clean-energy-2025",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-life-climate",
+    "name": "Confindustria – LIFE Climate Change 2025",
+    "url": "https://www.confindustria.it/en/eu-tenders/call-life-climate-change-mitigation-and-adaptation-2025",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  },
+  {
+    "id": "confindustria-i3",
+    "name": "Confindustria – I3 Interregional Innovation Investments",
+    "url": "https://www.confindustria.it/en/eu-programmes/interregional-innovation-investments-i3/",
+    "parser": "html_list",
+    "region": "",
+    "sector_hint": null,
+    "enabled": true,
+    "frequency": "daily"
+  }
+]

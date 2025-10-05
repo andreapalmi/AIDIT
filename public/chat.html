@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIDIT Chat</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f4; }
+    #chat { border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background: #fff; }
+    .message { margin: 10px 0; }
+    .user { color: blue; }
+    .ai { color: green; }
+    input { width: 80%; padding: 10px; }
+    button { padding: 10px; }
+  </style>
+</head>
+<body>
+
+<h2>AIDIT Chat</h2>
+
+<div id="chat"></div>
+
+<input type="text" id="userInput" placeholder="Scrivi qui..." />
+<button id="sendBtn">Invia</button>
+
+<script>
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('userInput');
+  const btn = document.getElementById('sendBtn');
+
+  btn.onclick = async () => {
+    const text = input.value;
+    if (!text) return;
+
+    // Mostra il messaggio dell'utente
+    const userMsg = document.createElement('div');
+    userMsg.className = 'message user';
+    userMsg.innerText = 'Tu: ' + text;
+    chat.appendChild(userMsg);
+
+    input.value = '';
+    chat.scrollTop = chat.scrollHeight;
+
+    // Invia il messaggio al server
+    try {
+      const res = await fetch('/generateAI', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+
+      const aiMsg = document.createElement('div');
+      aiMsg.className = 'message ai';
+      aiMsg.innerText = 'AIDIT: ' + data.reply;
+      chat.appendChild(aiMsg);
+      chat.scrollTop = chat.scrollHeight;
+    } catch (e) {
+      alert('Errore nel server, controlla console');
+      console.error(e);
+    }
+  };
+</script>
+
+</body>
+</html>

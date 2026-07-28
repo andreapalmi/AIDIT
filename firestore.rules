@@ -1,0 +1,555 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+
+    function isMember(organizationId) {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid)
+        );
+    }
+
+
+    function isOwnerOrAdmin(organizationId) {
+      return isMember(organizationId)
+        && get(
+          /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid)
+        ).data.role in [
+          'owner',
+          'admin'
+        ];
+    }
+
+
+    function allowedRegions() {
+      return [
+        'abruzzo',
+        'basilicata',
+        'calabria',
+        'campania',
+        'emilia-romagna',
+        'friuli-venezia-giulia',
+        'lazio',
+        'liguria',
+        'lombardia',
+        'marche',
+        'molise',
+        'piemonte',
+        'puglia',
+        'sardegna',
+        'sicilia',
+        'toscana',
+        'trentino-alto-adige',
+        'umbria',
+        'valle-d-aosta',
+        'veneto'
+      ];
+    }
+
+
+    function allowedCompanySizes() {
+      return [
+        'micro',
+        'small',
+        'medium',
+        'large'
+      ];
+    }
+
+
+    function allowedSectors() {
+      return [
+        'manufacturing',
+        'steel-metals',
+        'mechanics',
+        'automotive',
+        'chemicals-pharma',
+        'food',
+        'fashion-furniture',
+        'construction-materials',
+        'energy-utilities',
+        'ict-digital',
+        'logistics',
+        'business-services',
+        'other'
+      ];
+    }
+
+
+    function allowedInterests() {
+      return [
+        'all',
+        'investments',
+        'digitalization',
+        'energy',
+        'sustainability',
+        'innovation-rd',
+        'training',
+        'hiring',
+        'internationalization'
+      ];
+    }
+
+
+    function validRegistrationCode(code) {
+      return code is string
+        && exists(
+          /databases/$(database)/documents/registrationCodes/$(code)
+        )
+        && get(
+          /databases/$(database)/documents/registrationCodes/$(code)
+        ).data.active == true
+        && get(
+          /databases/$(database)/documents/registrationCodes/$(code)
+        ).data.type == 'confindustria_campaign'
+        && get(
+          /databases/$(database)/documents/registrationCodes/$(code)
+        ).data.expiresAt is timestamp
+        && get(
+          /databases/$(database)/documents/registrationCodes/$(code)
+        ).data.expiresAt > request.time;
+    }
+
+
+    function validMatchingProfile(profile) {
+      return profile is map
+
+        && profile.keys().hasAll([
+          'operatingRegions',
+          'companySize',
+          'sectors',
+          'interests',
+          'opportunityRegions',
+          'useOperatingRegions'
+        ])
+
+        && profile.keys().hasOnly([
+          'operatingRegions',
+          'companySize',
+          'sectors',
+          'interests',
+          'opportunityRegions',
+          'useOperatingRegions'
+        ])
+
+        && profile.operatingRegions is list
+        && profile.operatingRegions.size() >= 1
+        && profile.operatingRegions.size() <= 20
+        && profile.operatingRegions.hasOnly(
+          allowedRegions()
+        )
+
+        && profile.companySize is string
+        && profile.companySize in allowedCompanySizes()
+
+        && profile.sectors is list
+        && profile.sectors.size() >= 1
+        && profile.sectors.size() <= 13
+        && profile.sectors.hasOnly(
+          allowedSectors()
+        )
+
+        && profile.interests is list
+        && profile.interests.size() >= 1
+        && profile.interests.size() <= 9
+        && profile.interests.hasOnly(
+          allowedInterests()
+        )
+
+        && profile.opportunityRegions is list
+        && profile.opportunityRegions.size() >= 1
+        && profile.opportunityRegions.size() <= 20
+        && profile.opportunityRegions.hasOnly(
+          allowedRegions()
+        )
+
+        && profile.useOperatingRegions is bool;
+    }
+
+
+    /*
+     * ==========================================
+     * CODICI CAMPAGNA CONFINDUSTRIA
+     * ==========================================
+     *
+     * Chi conosce il codice può verificare
+     * esclusivamente quel singolo documento.
+     *
+     * Non è consentito ottenere la lista
+     * dei codici disponibili.
+     */
+    match /registrationCodes/{code} {
+
+      allow get:
+        if resource.data.active == true
+        && resource.data.type == 'confindustria_campaign'
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+
+
+      allow list:
+        if false;
+
+
+      allow create, update, delete:
+        if false;
+    }
+
+
+    /*
+     * ==========================================
+     * ATTESTAZIONE REGISTRAZIONE AZIENDA
+     * ==========================================
+     *
+     * Conserviamo qui il riferimento al codice
+     * utilizzato.
+     *
+     * Questo documento NON è leggibile
+     * dagli utenti AIDIT.
+     */
+    match /organizationActivations/{organizationId} {
+
+      allow read:
+        if false;
+
+
+      allow create:
+        if signedIn()
+
+        && request.resource.data.keys().hasAll([
+          'organizationId',
+          'createdBy',
+          'codeId',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'organizationId',
+          'createdBy',
+          'codeId',
+          'createdAt'
+        ])
+
+        && request.resource.data.organizationId
+          == organizationId
+
+        && request.resource.data.createdBy
+          == request.auth.uid
+
+        && request.resource.data.createdAt
+          == request.time
+
+        && validRegistrationCode(
+          request.resource.data.codeId
+        )
+
+        && existsAfter(
+          /databases/$(database)/documents/organizations/$(organizationId)
+        )
+
+        && getAfter(
+          /databases/$(database)/documents/organizations/$(organizationId)
+        ).data.createdBy
+          == request.auth.uid;
+
+
+      allow update, delete:
+        if false;
+    }
+
+
+    /*
+     * ==========================================
+     * PROFILO UTENTE
+     * ==========================================
+     */
+    match /users/{uid} {
+
+      allow read:
+        if signedIn()
+        && request.auth.uid == uid;
+
+
+      allow create:
+        if signedIn()
+
+        && request.auth.uid == uid
+
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'organizationId',
+          'role',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'organizationId',
+          'role',
+          'createdAt'
+        ])
+
+        && request.resource.data.uid
+          == uid
+
+        && request.resource.data.displayName is string
+
+        && request.resource.data.email is string
+
+        && request.resource.data.organizationId is string
+
+        && request.resource.data.role
+          == 'owner'
+
+        && request.resource.data.createdAt
+          == request.time
+
+        && existsAfter(
+          /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
+        )
+
+        && getAfter(
+          /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)
+        ).data.createdBy
+          == uid
+
+        && existsAfter(
+          /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)/members/$(uid)
+        )
+
+        && getAfter(
+          /databases/$(database)/documents/organizations/$(request.resource.data.organizationId)/members/$(uid)
+        ).data.role
+          == 'owner';
+
+
+      allow update:
+        if signedIn()
+
+        && request.auth.uid == uid
+
+        && request.resource.data.diff(
+          resource.data
+        ).affectedKeys().hasOnly([
+          'displayName'
+        ]);
+
+
+      allow delete:
+        if false;
+    }
+
+
+    /*
+     * ==========================================
+     * AZIENDE
+     * ==========================================
+     */
+    match /organizations/{organizationId} {
+
+      allow read:
+        if isMember(
+          organizationId
+        );
+
+
+      allow create:
+        if signedIn()
+
+        && request.resource.data.keys().hasAll([
+          'name',
+          'vatNumber',
+          'createdBy',
+          'createdAt',
+          'updatedAt',
+          'status',
+          'onboardingCompleted',
+          'matchingProfile'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'vatNumber',
+          'createdBy',
+          'createdAt',
+          'updatedAt',
+          'status',
+          'onboardingCompleted',
+          'matchingProfile'
+        ])
+
+        && request.resource.data.name is string
+
+        && request.resource.data.name.size() >= 2
+
+        && request.resource.data.name.size() <= 160
+
+        && request.resource.data.vatNumber
+          == organizationId
+
+        && request.resource.data.vatNumber is string
+
+        && request.resource.data.vatNumber.size()
+          == 11
+
+        && request.resource.data.createdBy
+          == request.auth.uid
+
+        && request.resource.data.createdAt
+          == request.time
+
+        && request.resource.data.updatedAt
+          == request.time
+
+        && request.resource.data.status
+          == 'active'
+
+        && request.resource.data.onboardingCompleted
+          == true
+
+        && validMatchingProfile(
+          request.resource.data.matchingProfile
+        )
+
+        && existsAfter(
+          /databases/$(database)/documents/organizationActivations/$(organizationId)
+        )
+
+        && getAfter(
+          /databases/$(database)/documents/organizationActivations/$(organizationId)
+        ).data.createdBy
+          == request.auth.uid;
+
+
+      /*
+       * La configurazione aziendale potrà
+       * essere modificata successivamente
+       * da owner/admin.
+       */
+      allow update:
+        if isOwnerOrAdmin(
+          organizationId
+        )
+
+        && request.resource.data.diff(
+          resource.data
+        ).affectedKeys().hasOnly([
+          'name',
+          'matchingProfile',
+          'updatedAt'
+        ])
+
+        && request.resource.data.name is string
+
+        && request.resource.data.name.size() >= 2
+
+        && request.resource.data.name.size() <= 160
+
+        && validMatchingProfile(
+          request.resource.data.matchingProfile
+        )
+
+        && request.resource.data.updatedAt
+          == request.time;
+
+
+      allow delete:
+        if false;
+
+
+      /*
+       * ======================================
+       * MEMBRI DELL'AZIENDA
+       * ======================================
+       */
+      match /members/{uid} {
+
+        allow read:
+          if isMember(
+            organizationId
+          );
+
+
+        /*
+         * Per ora creiamo soltanto
+         * il primo membro: chi ha
+         * registrato l'azienda.
+         *
+         * Il sistema inviti dipendenti
+         * verrà aggiunto dopo.
+         */
+        allow create:
+          if signedIn()
+
+          && request.auth.uid
+            == uid
+
+          && request.resource.data.keys().hasAll([
+            'uid',
+            'displayName',
+            'email',
+            'role',
+            'joinedAt'
+          ])
+
+          && request.resource.data.keys().hasOnly([
+            'uid',
+            'displayName',
+            'email',
+            'role',
+            'joinedAt'
+          ])
+
+          && request.resource.data.uid
+            == uid
+
+          && request.resource.data.displayName is string
+
+          && request.resource.data.email is string
+
+          && request.resource.data.role
+            == 'owner'
+
+          && request.resource.data.joinedAt
+            == request.time
+
+          && existsAfter(
+            /databases/$(database)/documents/organizations/$(organizationId)
+          )
+
+          && getAfter(
+            /databases/$(database)/documents/organizations/$(organizationId)
+          ).data.createdBy
+            == request.auth.uid
+
+          && existsAfter(
+            /databases/$(database)/documents/organizationActivations/$(organizationId)
+          );
+
+
+        allow update, delete:
+          if false;
+      }
+    }
+
+
+    /*
+     * Qualsiasi percorso non esplicitamente
+     * autorizzato rimane bloccato.
+     */
+    match /{document=**} {
+      allow read, write:
+        if false;
+    }
+  }
+}

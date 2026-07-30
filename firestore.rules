@@ -16,16 +16,6 @@ service cloud.firestore {
     }
 
 
-    function isOwnerOrAdmin(organizationId) {
-      return isMember(organizationId)
-        && get(
-          /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid)
-        ).data.role in [
-          'owner',
-          'admin'
-        ];
-    }
-
 
     function allowedRegions() {
       return [
@@ -259,8 +249,17 @@ service cloud.firestore {
           == request.auth.uid;
 
 
-      allow update, delete:
+      allow update:
         if false;
+
+
+      allow delete:
+        if isMember(
+          organizationId
+        )
+        && !existsAfter(
+          /databases/$(database)/documents/organizations/$(organizationId)
+        );
     }
 
 
@@ -346,7 +345,19 @@ service cloud.firestore {
 
 
       allow delete:
-        if false;
+        if signedIn()
+        && (
+          request.auth.uid == uid
+          || (
+            resource.data.organizationId is string
+            && isMember(
+              resource.data.organizationId
+            )
+            && !existsAfter(
+              /databases/$(database)/documents/organizations/$(resource.data.organizationId)
+            )
+          )
+        );
     }
 
 
@@ -432,12 +443,12 @@ service cloud.firestore {
 
 
       /*
-       * La configurazione aziendale potrà
-       * essere modificata successivamente
-       * da owner/admin.
+       * Tutti i membri AIDIT dell'azienda
+       * hanno gli stessi permessi sulla
+       * configurazione condivisa.
        */
       allow update:
-        if isOwnerOrAdmin(
+        if isMember(
           organizationId
         )
 
@@ -464,7 +475,17 @@ service cloud.firestore {
 
 
       allow delete:
-        if false;
+        if isMember(
+          organizationId
+        )
+
+        && !existsAfter(
+          /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid)
+        )
+
+        && !existsAfter(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        );
 
 
       /*
@@ -537,8 +558,31 @@ service cloud.firestore {
           );
 
 
-        allow update, delete:
-          if false;
+        allow update:
+          if isMember(
+            organizationId
+          )
+
+          && request.auth.uid == uid
+
+          && request.resource.data.diff(
+            resource.data
+          ).affectedKeys().hasOnly([
+            'displayName'
+          ]);
+
+
+        allow delete:
+          if isMember(
+            organizationId
+          )
+
+          && (
+            request.auth.uid == uid
+            || !existsAfter(
+              /databases/$(database)/documents/organizations/$(organizationId)
+            )
+          );
       }
     }
 

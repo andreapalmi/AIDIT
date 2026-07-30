@@ -1,7 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 
-import { LinearGradient } from 'expo-linear-gradient';
-import { SymbolView } from 'expo-symbols';
+import {
+  LinearGradient,
+} from 'expo-linear-gradient';
+
+import {
+  SymbolView,
+} from 'expo-symbols';
 
 import {
   useMemo,
@@ -17,90 +22,57 @@ import {
   View,
 } from 'react-native';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import Animated, {
   Easing,
-  withTiming,
+  FadeInDown,
+  FadeInLeft,
 } from 'react-native-reanimated';
 
-import { AiditAgent } from '@/components/aidit/AiditAgent';
-import { AiditColors } from '@/constants/aidit-theme';
+import {
+  SafeAreaView,
+} from 'react-native-safe-area-context';
+
+import {
+  AiditSecondaryHeader,
+} from '@/components/navigation/AiditSecondaryHeader';
+
+import {
+  AiditColors,
+} from '@/constants/aidit-theme';
+
 
 type TeamUser = {
   id: number;
-
   name: string;
-
   email: string;
-
-  status:
-    'Attivo';
+  status: 'Attivo';
 };
 
-const initialUsers:
-  TeamUser[] = [
+
+const initialUsers: TeamUser[] = [
   {
     id: 1,
-
-    name:
-      'Giulia Rinaldi',
-
-    email:
-      'giulia@aziendademo.it',
-
-    status:
-      'Attivo',
+    name: 'Giulia Rinaldi',
+    email: 'giulia@aziendademo.it',
+    status: 'Attivo',
   },
-
   {
     id: 2,
-
-    name:
-      'Marco Bellini',
-
-    email:
-      'marco@aziendademo.it',
-
-    status:
-      'Attivo',
+    name: 'Marco Bellini',
+    email: 'marco@aziendademo.it',
+    status: 'Attivo',
   },
 ];
 
-const enterInvite = () => {
-  'worklet';
 
-  return {
-    initialValues: {
-      transform: [
-        {
-          translateX:
-            16,
-        },
-      ],
-    },
+const entranceEasing =
+  Easing.bezier(
+    0.22,
+    1,
+    0.36,
+    1,
+  );
 
-    animations: {
-      transform: [
-        {
-          translateX:
-            withTiming(
-              0,
-              {
-                duration:
-                  210,
-
-                easing:
-                  Easing.out(
-                    Easing.cubic,
-                  ),
-              },
-            ),
-        },
-      ],
-    },
-  };
-};
 
 function makeCode() {
   const chars =
@@ -111,9 +83,7 @@ function makeCode() {
 
   for (
     let index = 0;
-
     index < 6;
-
     index += 1
   ) {
     output +=
@@ -128,6 +98,7 @@ function makeCode() {
   return output;
 }
 
+
 export default function InviteScreen() {
   const [
     inviteCode,
@@ -141,9 +112,7 @@ export default function InviteScreen() {
     users,
     setUsers,
   ] =
-    useState<
-      TeamUser[]
-    >(
+    useState<TeamUser[]>(
       initialUsers,
     );
 
@@ -151,7 +120,6 @@ export default function InviteScreen() {
     useMemo(
       () =>
         `https://aidit.app/invite/${inviteCode}`,
-
       [
         inviteCode,
       ],
@@ -164,8 +132,7 @@ export default function InviteScreen() {
 
     Alert.alert(
       'Link copiato',
-
-      'Ora puoi inviarlo al collega che vuoi invitare.',
+      'Ora puoi inviarlo al collega.',
     );
   }
 
@@ -179,17 +146,13 @@ export default function InviteScreen() {
         current,
       ) => [
         ...current,
-
         {
           id:
             Date.now(),
-
           name:
             `Nuovo Utente ${next}`,
-
           email:
             `utente${next}@aziendademo.it`,
-
           status:
             'Attivo',
         },
@@ -198,1178 +161,861 @@ export default function InviteScreen() {
   }
 
   return (
-    <View
-      style={
-        styles.root
-      }>
-      <Animated.View
-        entering={
-          enterInvite
-        }
+    <View style={styles.root}>
+      <LinearGradient
+        colors={[
+          '#EAF3FE',
+          '#F5F9FE',
+          '#FBFCFE',
+        ]}
+        locations={[
+          0,
+          0.46,
+          1,
+        ]}
+        start={{
+          x: 0,
+          y: 0.45,
+        }}
+        end={{
+          x: 1,
+          y: 0.45,
+        }}
         style={
-          styles.page
-        }>
-        <LinearGradient
-          colors={[
-            '#F5F8FC',
-            '#EDF3FA',
-          ]}
-          style={
-            styles.background
-          }
-        />
+          StyleSheet.absoluteFill
+        }
+      />
 
-        <SafeAreaView
-          style={
-            styles.safeArea
+      <View
+        pointerEvents="none"
+        style={
+          styles.leftAmbient
+        }
+      />
+
+      <SafeAreaView
+        style={
+          styles.safeArea
+        }
+        edges={[
+          'top',
+        ]}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={
+            false
           }
-          edges={[
-            'top',
-          ]}>
-          <ScrollView
-            showsVerticalScrollIndicator={
-              false
+          contentContainerStyle={
+            styles.content
+          }
+        >
+          <Animated.View
+            entering={
+              FadeInLeft
+                .duration(
+                  430,
+                )
+                .delay(
+                  35,
+                )
+                .easing(
+                  entranceEasing,
+                )
             }
-            contentContainerStyle={
-              styles.scrollContent
-            }>
+          >
+            <AiditSecondaryHeader
+              current="invite"
+              title="Invita colleghi"
+              description="Condividi AIDIT con chi lavora sui bandi della tua azienda."
+            />
+          </Animated.View>
 
-            {/*
-             * INTRO SEMPLICISSIMA
-             */}
+          <Animated.View
+            entering={
+              FadeInDown
+                .duration(
+                  470,
+                )
+                .delay(
+                  120,
+                )
+                .easing(
+                  entranceEasing,
+                )
+            }
+            style={
+              styles.inviteCard
+            }
+          >
             <View
               style={
-                styles.header
-              }>
+                styles.inviteTop
+              }
+            >
               <View
                 style={
-                  styles.robotCircle
-                }>
-                <AiditAgent
-                  size={50}
+                  styles.inviteIcon
+                }
+              >
+                <SymbolView
+                  name={{
+                    ios:
+                      'person.badge.plus',
+                    android:
+                      'person_add',
+                    web:
+                      'person_add',
+                  }}
+                  tintColor={
+                    AiditColors.blue
+                  }
+                  size={
+                    19
+                  }
+                />
+              </View>
+
+              <View
+                style={
+                  styles.inviteTopText
+                }
+              >
+                <Text
+                  style={
+                    styles.eyebrow
+                  }
+                >
+                  ACCESSO AZIENDA
+                </Text>
+
+                <Text
+                  style={
+                    styles.inviteTitle
+                  }
+                >
+                  Un link, stesso AIDIT.
+                </Text>
+
+                <Text
+                  style={
+                    styles.inviteText
+                  }
+                >
+                  Il collega entra nella stessa azienda e ritrova la stessa configurazione.
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={
+                styles.linkBox
+              }
+            >
+              <View
+                style={
+                  styles.linkIcon
+                }
+              >
+                <SymbolView
+                  name={{
+                    ios:
+                      'link',
+                    android:
+                      'link',
+                    web:
+                      'link',
+                  }}
+                  tintColor="#6B84A0"
+                  size={
+                    13
+                  }
                 />
               </View>
 
               <Text
+                numberOfLines={
+                  1
+                }
                 style={
-                  styles.title
-                }>
-                Invita un collega
-              </Text>
-
-              <Text
-                style={
-                  styles.subtitle
-                }>
-                Copia il link e mandaglielo.
-                Non devi fare altro.
+                  styles.linkText
+                }
+              >
+                {inviteLink}
               </Text>
             </View>
 
-            {/*
-             * TRE PASSI.
-             */}
-            <View
-              style={
-                styles.steps
-              }>
-              <View
-                style={
-                  styles.step
-                }>
-                <View
-                  style={[
-                    styles.stepNumber,
-
-                    styles.stepNumberActive,
-                  ]}>
-                  <Text
-                    style={
-                      styles.stepNumberActiveText
-                    }>
-                    1
-                  </Text>
-                </View>
-
-                <Text
-                  style={
-                    styles.stepText
-                  }>
-                  Copia
-                </Text>
-              </View>
-
-              <View
-                style={
-                  styles.stepLine
-                }
-              />
-
-              <View
-                style={
-                  styles.step
-                }>
-                <View
-                  style={
-                    styles.stepNumber
-                  }>
-                  <Text
-                    style={
-                      styles.stepNumberText
-                    }>
-                    2
-                  </Text>
-                </View>
-
-                <Text
-                  style={
-                    styles.stepText
-                  }>
-                  Invia
-                </Text>
-              </View>
-
-              <View
-                style={
-                  styles.stepLine
-                }
-              />
-
-              <View
-                style={
-                  styles.step
-                }>
-                <View
-                  style={
-                    styles.stepNumber
-                  }>
-                  <Text
-                    style={
-                      styles.stepNumberText
-                    }>
-                    3
-                  </Text>
-                </View>
-
-                <Text
-                  style={
-                    styles.stepText
-                  }>
-                  Fatto
-                </Text>
-              </View>
-            </View>
-
-            {/*
-             * UNICA AZIONE PRINCIPALE.
-             */}
-            <View
-              style={
-                styles.inviteCard
-              }>
-              <View
-                style={
-                  styles.linkPreview
-                }>
-                <View
-                  style={
-                    styles.linkIcon
-                  }>
-                  <SymbolView
-                    name={{
-                      ios:
-                        'link',
-
-                      android:
-                        'link',
-
-                      web:
-                        'link',
-                    }}
-                    tintColor={
-                      AiditColors.blue
-                    }
-                    size={18}
-                  />
-                </View>
-
-                <View
-                  style={
-                    styles.linkInfo
-                  }>
-                  <Text
-                    style={
-                      styles.linkLabel
-                    }>
-                    LINK PERSONALE
-                  </Text>
-
-                  <Text
-                    numberOfLines={1}
-                    style={
-                      styles.linkText
-                    }>
-                    {inviteLink}
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable
-                style={({
-                  pressed,
-                }) => [
-                  styles.copyButton,
-
-                  pressed &&
-                    styles.buttonPressed,
+            <Pressable
+              accessibilityRole="button"
+              onPress={
+                copyLink
+              }
+              style={({
+                pressed,
+              }) => [
+                styles.copyButton,
+                pressed &&
+                  styles.pressed,
+              ]}
+            >
+              <LinearGradient
+                colors={[
+                  AiditColors.blue,
+                  AiditColors.blue2,
                 ]}
-                onPress={
-                  copyLink
-                }>
-                <LinearGradient
-                  colors={[
-                    AiditColors.blue,
-                    '#176EFF',
-                  ]}
-                  style={
-                    styles.copyGradient
-                  }>
-                  <SymbolView
-                    name={{
-                      ios:
-                        'doc.on.doc',
-
-                      android:
-                        'content_copy',
-
-                      web:
-                        'content_copy',
-                    }}
-                    tintColor="#FFFFFF"
-                    size={18}
-                  />
-
-                  <Text
-                    style={
-                      styles.copyText
-                    }>
-                    Copia link di invito
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-
-              <Text
+                start={{
+                  x: 0,
+                  y: 0,
+                }}
+                end={{
+                  x: 1,
+                  y: 1,
+                }}
                 style={
-                  styles.helpText
-                }>
-                Il collega apre il link e accede ad AIDIT con la tua azienda.
-              </Text>
-            </View>
+                  styles.copyButtonGradient
+                }
+              >
+                <SymbolView
+                  name={{
+                    ios:
+                      'doc.on.doc.fill',
+                    android:
+                      'content_copy',
+                    web:
+                      'content_copy',
+                  }}
+                  tintColor="#FFFFFF"
+                  size={
+                    14
+                  }
+                />
 
-            {/*
-             * CODICE COME OPZIONE SECONDARIA.
-             */}
+                <Text
+                  style={
+                    styles.copyButtonText
+                  }
+                >
+                  Copia link
+                </Text>
+              </LinearGradient>
+            </Pressable>
+
             <View
               style={
                 styles.codeRow
-              }>
-              <View>
+              }
+            >
+              <View
+                style={
+                  styles.codeBody
+                }
+              >
                 <Text
                   style={
-                    styles.codeCaption
-                  }>
-                  In alternativa, usa il codice
+                    styles.codeLabel
+                  }
+                >
+                  CODICE INVITO
                 </Text>
 
                 <Text
                   style={
                     styles.code
-                  }>
+                  }
+                >
                   {inviteCode}
                 </Text>
               </View>
 
               <Pressable
-                style={({
-                  pressed,
-                }) => [
-                  styles.refreshButton,
-
-                  pressed &&
-                    styles.buttonPressed,
-                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Genera nuovo codice"
                 onPress={() => {
                   setInviteCode(
                     makeCode(),
                   );
-                }}>
+                }}
+                style={({
+                  pressed,
+                }) => [
+                  styles.refreshButton,
+                  pressed &&
+                    styles.pressed,
+                ]}
+              >
                 <SymbolView
                   name={{
                     ios:
                       'arrow.clockwise',
-
                     android:
                       'refresh',
-
                     web:
                       'refresh',
                   }}
                   tintColor={
                     AiditColors.blue
                   }
-                  size={17}
+                  size={
+                    14
+                  }
                 />
               </Pressable>
             </View>
+          </Animated.View>
 
-            {/*
-             * UTENTI
-             */}
+          <Animated.View
+            entering={
+              FadeInDown
+                .duration(
+                  470,
+                )
+                .delay(
+                  235,
+                )
+                .easing(
+                  entranceEasing,
+                )
+            }
+            style={
+              styles.peopleSection
+            }
+          >
             <View
               style={
-                styles.usersSection
-              }>
-              <View
-                style={
-                  styles.usersHeader
-                }>
+                styles.peopleHeader
+              }
+            >
+              <View>
                 <Text
                   style={
-                    styles.usersTitle
-                  }>
-                  Chi ha già accesso
+                    styles.peopleKicker
+                  }
+                >
+                  ACCESSI
                 </Text>
 
-                <View
+                <Text
                   style={
-                    styles.usersCount
-                  }>
-                  <Text
-                    style={
-                      styles.usersCountText
-                    }>
-                    {users.length}
-                  </Text>
-                </View>
+                    styles.peopleTitle
+                  }
+                >
+                  Colleghi con accesso
+                </Text>
               </View>
 
               <View
                 style={
-                  styles.usersBox
-                }>
-                {users.map(
-                  (
-                    user,
-                    index,
-                  ) => (
-                    <View
-                      key={
-                        user.id
-                      }
-                      style={[
-                        styles.userRow,
-
-                        index ===
-                          users.length -
-                            1 &&
-                          styles.userRowLast,
-                      ]}>
-                      <View
-                        style={
-                          styles.avatar
-                        }>
-                        <Text
-                          style={
-                            styles.avatarText
-                          }>
-                          {user.name
-                            .split(
-                              ' ',
-                            )
-                            .map(
-                              (
-                                part,
-                              ) =>
-                                part[0],
-                            )
-                            .join(
-                              '',
-                            )
-                            .slice(
-                              0,
-                              2,
-                            )}
-                        </Text>
-                      </View>
-
-                      <View
-                        style={
-                          styles.userInfo
-                        }>
-                        <Text
-                          style={
-                            styles.userName
-                          }>
-                          {user.name}
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.userEmail
-                          }>
-                          {user.email}
-                        </Text>
-                      </View>
-
-                      <View
-                        style={
-                          styles.statusDot
-                        }
-                      />
-                    </View>
-                  ),
-                )}
+                  styles.countBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.countText
+                  }
+                >
+                  {users.length}
+                </Text>
               </View>
             </View>
 
-            {/*
-             * DEMO DISCRETA.
-             */}
-            <Pressable
-              style={({
-                pressed,
-              }) => [
-                styles.demoButton,
+            <View
+              style={
+                styles.peopleCard
+              }
+            >
+              {users.map(
+                (
+                  user,
+                  index,
+                ) => (
+                  <View
+                    key={
+                      user.id
+                    }
+                    style={[
+                      styles.userRow,
+                      index !==
+                        users.length -
+                          1 &&
+                        styles.userBorder,
+                    ]}
+                  >
+                    <View
+                      style={
+                        styles.userInitials
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.userInitialsText
+                        }
+                      >
+                        {user.name
+                          .split(
+                            ' ',
+                          )
+                          .map(
+                            (
+                              part,
+                            ) =>
+                              part[0],
+                          )
+                          .join(
+                            '',
+                          )
+                          .slice(
+                            0,
+                            2,
+                          )}
+                      </Text>
+                    </View>
 
-                pressed &&
-                  styles.buttonPressed,
-              ]}
-              onPress={
-                simulateJoin
-              }>
-              <Text
-                style={
-                  styles.demoButtonText
-                }>
-                Demo · Simula accesso
-              </Text>
-            </Pressable>
+                    <View
+                      style={
+                        styles.userBody
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.userName
+                        }
+                      >
+                        {user.name}
+                      </Text>
 
-          </ScrollView>
-        </SafeAreaView>
-      </Animated.View>
+                      <Text
+                        style={
+                          styles.userEmail
+                        }
+                      >
+                        {user.email}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={
+                        styles.activeStatus
+                      }
+                    >
+                      <View
+                        style={
+                          styles.activeDot
+                        }
+                      />
+                    </View>
+                  </View>
+                ),
+              )}
+            </View>
+          </Animated.View>
+
+          {__DEV__ ? (
+            <Animated.View
+              entering={
+                FadeInDown
+                  .duration(
+                    440,
+                  )
+                  .delay(
+                    335,
+                  )
+                  .easing(
+                    entranceEasing,
+                  )
+              }
+            >
+              <Pressable
+                onPress={
+                  simulateJoin
+                }
+                style={({
+                  pressed,
+                }) => [
+                  styles.demoButton,
+                  pressed &&
+                    styles.pressed,
+                ]}
+              >
+                <Text
+                  style={
+                    styles.demoButtonText
+                  }
+                >
+                  Demo · simula un nuovo accesso
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
     </View>
   );
 }
 
+
 const styles =
   StyleSheet.create({
     root: {
-      flex:
-        1,
-
+      flex: 1,
       backgroundColor:
-        '#F1F5F9',
-    },
-
-    page: {
-      flex:
-        1,
-    },
-
-    background: {
-      position:
-        'absolute',
-
-      top:
-        0,
-
-      right:
-        0,
-
-      bottom:
-        0,
-
-      left:
-        0,
+        AiditColors.background,
     },
 
     safeArea: {
-      flex:
-        1,
+      flex: 1,
     },
 
-    scrollContent: {
-      paddingHorizontal:
-        18,
-
-      paddingTop:
-        13,
-
-      paddingBottom:
-        126,
+    leftAmbient: {
+      position: 'absolute',
+      left: -120,
+      top: 95,
+      width: 260,
+      height: 360,
+      borderRadius: 140,
+      backgroundColor:
+        'rgba(75,144,241,0.055)',
     },
 
-    /*
-     * INTRO
-     */
-    header: {
-      alignItems:
-        'center',
-
-      paddingTop:
-        8,
-
-      marginBottom:
-        22,
+    content: {
+      paddingHorizontal: 18,
+      paddingTop: 13,
+      paddingBottom: 126,
     },
 
-    robotCircle: {
-      width:
-        72,
-
-      height:
-        72,
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
-
-      marginBottom:
-        12,
+    inviteCard: {
+      overflow: 'hidden',
+      padding: 16,
+      borderRadius: 22,
+      backgroundColor:
+        'rgba(255,255,255,0.76)',
+      borderWidth: 1,
+      borderColor:
+        'rgba(103,145,193,0.17)',
+      shadowColor:
+        '#275785',
+      shadowOpacity: 0.055,
+      shadowRadius: 18,
+      shadowOffset: {
+        width: 0,
+        height: 7,
+      },
+      elevation: 2,
     },
 
-    title: {
+    inviteTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+    },
+
+    inviteIcon: {
+      width: 42,
+      height: 42,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+      borderRadius: 14,
+      backgroundColor:
+        '#E7F1FF',
+      borderWidth: 1,
+      borderColor:
+        'rgba(13,99,243,0.10)',
+    },
+
+    inviteTopText: {
+      flex: 1,
+      minWidth: 0,
+      paddingTop: 1,
+    },
+
+    eyebrow: {
+      marginBottom: 4,
+      color: '#6D84A0',
+      fontSize: 7.2,
+      lineHeight: 9,
+      fontWeight: '900',
+      letterSpacing: 1.1,
+    },
+
+    inviteTitle: {
       color:
         AiditColors.navy,
-
-      fontSize:
-        27,
-
-      lineHeight:
-        31,
-
-      fontWeight:
-        '900',
-
-      letterSpacing:
-        -0.8,
-
-      textAlign:
-        'center',
+      fontSize: 19,
+      lineHeight: 23,
+      fontWeight: '900',
+      letterSpacing: -0.45,
     },
 
-    subtitle: {
-      marginTop:
-        7,
-
-      maxWidth:
-        280,
-
-      color:
-        '#6F8094',
-
-      fontSize:
-        12,
-
-      lineHeight:
-        18,
-
-      textAlign:
-        'center',
+    inviteText: {
+      maxWidth: 285,
+      marginTop: 5,
+      color: '#6B8097',
+      fontSize: 10.5,
+      lineHeight: 15.5,
+      fontWeight: '600',
     },
 
-    /*
-     * 1 - 2 - 3
-     */
-    steps: {
-      flexDirection:
-        'row',
-
-      alignItems:
-        'flex-start',
-
-      justifyContent:
-        'center',
-
-      marginBottom:
-        18,
-
-      paddingHorizontal:
-        20,
-    },
-
-    step: {
-      width:
-        52,
-
-      alignItems:
-        'center',
-    },
-
-    stepNumber: {
-      width:
-        28,
-
-      height:
-        28,
-
-      borderRadius:
-        14,
-
+    linkBox: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 17,
+      paddingHorizontal: 12,
+      borderRadius: 14,
       backgroundColor:
-        '#E2E8F0',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
-    },
-
-    stepNumberActive: {
-      backgroundColor:
-        AiditColors.blue,
-    },
-
-    stepNumberText: {
-      color:
-        '#738298',
-
-      fontSize:
-        11,
-
-      fontWeight:
-        '900',
-    },
-
-    stepNumberActiveText: {
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        11,
-
-      fontWeight:
-        '900',
-    },
-
-    stepText: {
-      marginTop:
-        5,
-
-      color:
-        '#62748A',
-
-      fontSize:
-        9,
-
-      fontWeight:
-        '800',
-    },
-
-    stepLine: {
-      flex:
-        1,
-
-      height:
-        2,
-
-      maxWidth:
-        46,
-
-      marginTop:
-        13,
-
-      backgroundColor:
-        '#D5DEE9',
-    },
-
-    /*
-     * CARD INVITO:
-     * una sola azione evidente.
-     */
-    inviteCard: {
-      padding:
-        16,
-
-      borderRadius:
-        22,
-
-      backgroundColor:
-        '#FFFFFF',
-
-      borderWidth:
-        1,
-
+        'rgba(233,241,250,0.86)',
+      borderWidth: 1,
       borderColor:
-        '#DBE5F0',
-
-      shadowColor:
-        '#23446A',
-
-      shadowOpacity:
-        0.07,
-
-      shadowRadius:
-        14,
-
-      shadowOffset: {
-        width:
-          0,
-
-        height:
-          7,
-      },
-    },
-
-    linkPreview: {
-      flexDirection:
-        'row',
-
-      alignItems:
-        'center',
-
-      gap:
-        10,
-
-      padding:
-        11,
-
-      borderRadius:
-        14,
-
-      backgroundColor:
-        '#F3F7FC',
+        'rgba(111,144,182,0.14)',
     },
 
     linkIcon: {
-      width:
-        37,
-
-      height:
-        37,
-
-      borderRadius:
-        11,
-
+      width: 25,
+      height: 25,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      borderRadius: 9,
       backgroundColor:
-        '#FFFFFF',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
-    },
-
-    linkInfo: {
-      flex:
-        1,
-
-      minWidth:
-        0,
-    },
-
-    linkLabel: {
-      color:
-        '#8B9BAD',
-
-      fontSize:
-        8,
-
-      fontWeight:
-        '900',
-
-      letterSpacing:
-        0.8,
+        'rgba(255,255,255,0.74)',
     },
 
     linkText: {
-      marginTop:
-        3,
-
-      color:
-        '#334D6B',
-
-      fontSize:
-        10,
-
-      fontWeight:
-        '600',
+      flex: 1,
+      minWidth: 0,
+      color: '#54708F',
+      fontSize: 9.5,
+      lineHeight: 13,
+      fontWeight: '700',
     },
 
     copyButton: {
-      marginTop:
-        12,
-
-      overflow:
-        'hidden',
-
-      borderRadius:
-        14,
+      overflow: 'hidden',
+      marginTop: 9,
+      borderRadius: 14,
+      shadowColor:
+        AiditColors.blue,
+      shadowOpacity: 0.12,
+      shadowRadius: 12,
+      shadowOffset: {
+        width: 0,
+        height: 5,
+      },
+      elevation: 3,
     },
 
-    copyGradient: {
-      minHeight:
-        49,
-
-      flexDirection:
-        'row',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
-
-      gap:
-        8,
+    copyButtonGradient: {
+      minHeight: 47,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      borderRadius: 14,
     },
 
-    copyText: {
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        13,
-
-      fontWeight:
-        '900',
+    copyButtonText: {
+      color: '#FFFFFF',
+      fontSize: 10.5,
+      lineHeight: 13,
+      fontWeight: '900',
     },
 
-    helpText: {
-      marginTop:
-        10,
-
-      color:
-        '#8A98A9',
-
-      fontSize:
-        9,
-
-      lineHeight:
-        14,
-
-      textAlign:
-        'center',
-    },
-
-    /*
-     * CODICE SECONDARIO
-     */
     codeRow: {
-      marginTop:
-        12,
-
-      minHeight:
-        59,
-
-      flexDirection:
-        'row',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'space-between',
-
-      paddingHorizontal:
-        14,
-
-      borderRadius:
-        16,
-
-      borderWidth:
-        1,
-
-      borderColor:
-        '#DEE6EF',
-
-      backgroundColor:
-        'rgba(255,255,255,0.60)',
+      minHeight: 54,
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 12,
+      paddingTop: 11,
+      borderTopWidth:
+        StyleSheet.hairlineWidth,
+      borderTopColor:
+        'rgba(107,140,179,0.20)',
     },
 
-    codeCaption: {
-      color:
-        '#8594A6',
+    codeBody: {
+      flex: 1,
+    },
 
-      fontSize:
-        9,
+    codeLabel: {
+      color: '#8798AA',
+      fontSize: 6.8,
+      lineHeight: 9,
+      fontWeight: '900',
+      letterSpacing: 1.05,
     },
 
     code: {
-      marginTop:
-        2,
-
-      color:
-        AiditColors.navy,
-
-      fontSize:
-        14,
-
-      fontWeight:
-        '900',
-
-      letterSpacing:
-        1.1,
+      marginTop: 3,
+      color: '#405E7D',
+      fontSize: 13,
+      lineHeight: 17,
+      fontWeight: '900',
+      letterSpacing: 0.8,
     },
 
     refreshButton: {
-      width:
-        37,
-
-      height:
-        37,
-
-      borderRadius:
-        11,
-
+      width: 35,
+      height: 35,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
       backgroundColor:
-        '#E7F0FF',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
+        '#EAF2FF',
+      borderWidth: 1,
+      borderColor:
+        'rgba(13,99,243,0.09)',
     },
 
-    /*
-     * UTENTI
-     */
-    usersSection: {
-      marginTop:
-        25,
+    peopleSection: {
+      marginTop: 20,
     },
 
-    usersHeader: {
-      flexDirection:
-        'row',
-
-      alignItems:
-        'center',
-
+    peopleHeader: {
+      minHeight: 35,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
       justifyContent:
         'space-between',
-
-      marginBottom:
-        10,
-
-      paddingHorizontal:
-        2,
+      marginBottom: 8,
+      paddingHorizontal: 2,
     },
 
-    usersTitle: {
-      color:
-        AiditColors.navy,
-
-      fontSize:
-        16,
-
-      fontWeight:
-        '900',
+    peopleKicker: {
+      marginBottom: 2,
+      color: '#8293A6',
+      fontSize: 6.8,
+      lineHeight: 9,
+      fontWeight: '900',
+      letterSpacing: 1.05,
     },
 
-    usersCount: {
-      minWidth:
-        26,
+    peopleTitle: {
+      color: '#3B5673',
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '900',
+    },
 
-      height:
-        26,
-
-      borderRadius:
-        9,
-
-      paddingHorizontal:
-        7,
-
+    countBadge: {
+      minWidth: 29,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 8,
+      borderRadius: 9,
       backgroundColor:
-        AiditColors.navy,
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
+        'rgba(224,235,247,0.85)',
     },
 
-    usersCountText: {
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        10,
-
-      fontWeight:
-        '900',
+    countText: {
+      color: '#59718B',
+      fontSize: 8,
+      lineHeight: 10,
+      fontWeight: '900',
     },
 
-    usersBox: {
-      overflow:
-        'hidden',
-
-      borderRadius:
-        17,
-
+    peopleCard: {
+      overflow: 'hidden',
+      borderRadius: 18,
       backgroundColor:
-        '#FFFFFF',
-
-      borderWidth:
-        1,
-
+        'rgba(246,249,253,0.82)',
+      borderWidth: 1,
       borderColor:
-        '#DEE6EF',
+        'rgba(104,137,174,0.13)',
     },
 
     userRow: {
-      minHeight:
-        61,
+      minHeight: 62,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 13,
+    },
 
-      flexDirection:
-        'row',
-
-      alignItems:
-        'center',
-
-      gap:
-        10,
-
-      paddingHorizontal:
-        12,
-
-      paddingVertical:
-        9,
-
+    userBorder: {
       borderBottomWidth:
-        1,
-
+        StyleSheet.hairlineWidth,
       borderBottomColor:
-        '#EDF1F5',
+        'rgba(112,143,177,0.15)',
     },
 
-    userRowLast: {
-      borderBottomWidth:
-        0,
-    },
-
-    avatar: {
-      width:
-        36,
-
-      height:
-        36,
-
-      borderRadius:
-        11,
-
+    userInitials: {
+      width: 35,
+      height: 35,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
+      borderRadius: 12,
       backgroundColor:
-        '#E8F1FF',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
+        '#E6EEF7',
     },
 
-    avatarText: {
-      color:
-        AiditColors.blue,
-
-      fontSize:
-        11,
-
-      fontWeight:
-        '900',
+    userInitialsText: {
+      color: '#57708B',
+      fontSize: 9.5,
+      lineHeight: 12,
+      fontWeight: '900',
     },
 
-    userInfo: {
-      flex:
-        1,
-
-      minWidth:
-        0,
+    userBody: {
+      flex: 1,
+      minWidth: 0,
     },
 
     userName: {
-      color:
-        AiditColors.navy,
-
-      fontSize:
-        11,
-
-      fontWeight:
-        '800',
+      color: '#344B64',
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: '800',
     },
 
     userEmail: {
-      marginTop:
-        2,
-
-      color:
-        '#8B99AA',
-
-      fontSize:
-        9,
+      marginTop: 2,
+      color: '#8493A4',
+      fontSize: 8.5,
+      lineHeight: 11,
     },
 
-    statusDot: {
-      width:
-        8,
+    activeStatus: {
+      width: 22,
+      height: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-      height:
-        8,
-
-      borderRadius:
-        8,
-
+    activeDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
       backgroundColor:
-        '#3EB67A',
+        '#4DC78F',
+      shadowColor:
+        '#4DC78F',
+      shadowOpacity: 0.22,
+      shadowRadius: 4,
     },
 
     demoButton: {
-      alignSelf:
-        'center',
-
-      marginTop:
-        20,
-
-      paddingHorizontal:
-        13,
-
-      paddingVertical:
-        9,
-
-      borderRadius:
-        11,
-
+      alignSelf: 'center',
+      marginTop: 14,
+      paddingHorizontal: 11,
+      paddingVertical: 7,
+      borderRadius: 9,
       backgroundColor:
-        '#E3E9F0',
+        'rgba(224,232,241,0.72)',
     },
 
     demoButtonText: {
-      color:
-        '#748397',
-
-      fontSize:
-        9,
-
-      fontWeight:
-        '800',
+      color: '#8090A1',
+      fontSize: 7.5,
+      lineHeight: 10,
+      fontWeight: '700',
     },
 
-    buttonPressed: {
+    pressed: {
+      opacity: 0.64,
       transform: [
         {
-          scale:
-            0.97,
+          scale: 0.987,
         },
       ],
-
-      opacity:
-        0.84,
     },
   });

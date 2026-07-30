@@ -1,5 +1,10 @@
 import { useEventListener } from 'expo';
-import { Stack, usePathname } from 'expo-router';
+
+import {
+  Stack,
+  usePathname,
+} from 'expo-router';
+
 import * as SplashScreen from 'expo-splash-screen';
 
 import {
@@ -42,981 +47,971 @@ import {
   useAuth,
 } from '@/context/AuthContext';
 
+import {
+  setAiditIntroFinished,
+  useAiditSetupCompletionPending,
+} from '@/lib/aidit-ui-state';
 
 void SplashScreen
-  .preventAutoHideAsync()
-  .catch(() => {});
-
+    .preventAutoHideAsync()
+    .catch(() => {});
 
 SplashScreen.setOptions({
-  duration: 320,
-  fade: true,
+    duration: 320,
+    fade: true,
 });
 
-
 const INTRO_VIDEO_SOURCE =
-  require('../../assets/aidit-intro.mp4');
-
+    require(
+        '../../assets/aidit-intro.mp4',
+    );
 
 const INTRO_FALLBACK_MS =
-  8000;
-
+    8000;
 
 const INTRO_FIRST_FRAME_FALLBACK_MS =
-  2500;
-
+    2500;
 
 const INTRO_VIDEO_FADE_IN_MS =
-  260;
-
+    260;
 
 const INTRO_END_HOLD_MS =
-  90;
-
+    180;
 
 const INTRO_EXIT_DURATION_MS =
-  650;
+    760;
 
+type AiditRouteFrom =
+    | AiditNavItem
+    | 'setup';
 
 function getFrom(
-  params: object | undefined,
-): AiditNavItem | undefined {
-  const raw = (
-    params as
-      | {
-          from?: unknown;
-        }
-      | undefined
-  )?.from;
+    params:
+        object | undefined,
+): AiditRouteFrom | undefined {
+    const raw = (
+        params as
+            | {
+                  from?: unknown;
+              }
+            | undefined
+    )?.from;
+
+    const value =
+        Array.isArray(
+            raw,
+        )
+            ? raw[0]
+            : raw;
 
-
-  const value =
-    Array.isArray(
-      raw,
-    )
-      ? raw[0]
-      : raw;
-
-
-  if (
-    value === 'how' ||
-    value === 'bandi' ||
-    value === 'invite'
-  ) {
-    return value;
-  }
-
-
-  return undefined;
-}
-
-
-function getCurrentNavItem(
-  pathname: string,
-): AiditNavItem {
-  if (
-    pathname ===
-    '/how-it-works'
-  ) {
-    return 'how';
-  }
-
-
-  if (
-    pathname ===
-    '/invite'
-  ) {
-    return 'invite';
-  }
-
-
-  return 'bandi';
-}
-
-
-type AiditIntroVideoProps = {
-  onEnd: () => void;
-  onFirstFrameReady: () => void;
-};
-
-
-function AiditIntroVideo({
-  onEnd,
-  onFirstFrameReady,
-}: AiditIntroVideoProps) {
-  const finishedRef =
-    useRef(false);
-
-
-  const firstFrameHandledRef =
-    useRef(false);
-
-
-  const player =
-    useVideoPlayer(
-      INTRO_VIDEO_SOURCE,
-      (
-        videoPlayer,
-      ) => {
-        videoPlayer.loop =
-          false;
-
-        videoPlayer.muted =
-          false;
-
-        videoPlayer.volume =
-          1;
-      },
-    );
-
-
-  const finishOnce =
-    useCallback(() => {
-      if (
-        finishedRef.current
-      ) {
-        return;
-      }
-
-
-      finishedRef.current =
-        true;
-
-
-      onEnd();
-    }, [
-      onEnd,
-    ]);
-
-
-  const handleFirstFrameRender =
-    useCallback(() => {
-      if (
-        firstFrameHandledRef.current
-      ) {
-        return;
-      }
-
-
-      firstFrameHandledRef.current =
-        true;
-
-
-      player.play();
-
-
-      onFirstFrameReady();
-    }, [
-      player,
-      onFirstFrameReady,
-    ]);
-
-
-  useEventListener(
-    player,
-    'playToEnd',
-    finishOnce,
-  );
-
-
-  useEffect(() => {
-    const fallbackTimer =
-      setTimeout(
-        finishOnce,
-        INTRO_FALLBACK_MS,
-      );
-
-
-    return () => {
-      clearTimeout(
-        fallbackTimer,
-      );
-    };
-  }, [
-    finishOnce,
-  ]);
-
-
-  useEffect(() => {
-    const fallbackTimer =
-      setTimeout(() => {
-        if (
-          firstFrameHandledRef.current
-        ) {
-          return;
-        }
-
-
-        firstFrameHandledRef.current =
-          true;
-
-
-        player.play();
-
-
-        onFirstFrameReady();
-      }, INTRO_FIRST_FRAME_FALLBACK_MS);
-
-
-    return () => {
-      clearTimeout(
-        fallbackTimer,
-      );
-    };
-  }, [
-    player,
-    onFirstFrameReady,
-  ]);
-
-
-  useEffect(() => {
-    const subscription =
-      AppState.addEventListener(
-        'change',
-        (
-          nextState,
-        ) => {
-          if (
-            finishedRef.current ||
-            !firstFrameHandledRef.current
-          ) {
-            return;
-          }
-
-
-          if (
-            nextState ===
-            'active'
-          ) {
-            player.play();
-          } else {
-            player.pause();
-          }
-        },
-      );
-
-
-    return () => {
-      subscription.remove();
-    };
-  }, [
-    player,
-  ]);
-
-
-  const handleSkip =
-    useCallback(() => {
-      player.pause();
-
-
-      finishOnce();
-    }, [
-      player,
-      finishOnce,
-    ]);
-
-
-  return (
-    <View
-      style={
-        styles.introVideoWrapper
-      }>
-
-
-      <VideoView
-        player={
-          player
-        }
-        style={
-          styles.introVideo
-        }
-        contentFit="cover"
-        nativeControls={
-          false
-        }
-        allowsPictureInPicture={
-          false
-        }
-        allowsVideoFrameAnalysis={
-          false
-        }
-        onFirstFrameRender={
-          handleFirstFrameRender
-        }
-      />
-
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Salta introduzione"
-        hitSlop={
-          12
-        }
-        onPress={
-          handleSkip
-        }
-        style={({
-          pressed,
-        }) => [
-          styles.skipButton,
-
-          pressed &&
-            styles.skipButtonPressed,
-        ]}>
-
-
-        <Text
-          style={
-            styles.skipButtonText
-          }>
-          Salta
-        </Text>
-
-
-      </Pressable>
-
-
-    </View>
-  );
-}
-
-
-function RootLayoutContent() {
-  const pathname =
-    usePathname();
-
-
-  const {
-    user,
-
-    ready:
-      authReady,
-
-    profile,
-
-    profileReady,
-  } =
-    useAuth();
-
-
-  const authStateReady =
-    authReady &&
-    (
-      !user ||
-      profileReady
-    );
-
-
-  const hasOrganization =
-    Boolean(
-      user &&
-      profile?.organizationId,
-    );
-
-
-  const currentNavItem =
-    getCurrentNavItem(
-      pathname,
-    );
-
-
-  const [
-    showIntro,
-    setShowIntro,
-  ] =
-    useState(true);
-
-
-  const [
-    introVideoEnded,
-    setIntroVideoEnded,
-  ] =
-    useState(false);
-
-
-  const [
-    confindustriaLogosReady,
-    setConfindustriaLogosReady,
-  ] =
-    useState(false);
-
-
-  const transitionStartedRef =
-    useRef(false);
-
-
-  const nativeSplashHiddenRef =
-    useRef(false);
-
-
-  const introOpacity =
-    useRef(
-      new Animated.Value(
-        1,
-      ),
-    ).current;
-
-
-  const introVideoOpacity =
-    useRef(
-      new Animated.Value(
-        0,
-      ),
-    ).current;
-
-
-  const appOpacity =
-    useRef(
-      new Animated.Value(
-        0.82,
-      ),
-    ).current;
-
-
-  const appScale =
-    useRef(
-      new Animated.Value(
-        0.985,
-      ),
-    ).current;
-
-
-  const handleConfindustriaLogosReady =
-    useCallback(() => {
-      setConfindustriaLogosReady(
-        true,
-      );
-    }, []);
-
-
-  const handleFirstFrameReady =
-    useCallback(() => {
-      if (
-        nativeSplashHiddenRef.current
-      ) {
-        return;
-      }
-
-
-      nativeSplashHiddenRef.current =
-        true;
-
-
-      Animated.timing(
-        introVideoOpacity,
-        {
-          toValue:
-            1,
-
-          duration:
-            INTRO_VIDEO_FADE_IN_MS,
-
-          easing:
-            Easing.out(
-              Easing.cubic,
-            ),
-
-          useNativeDriver:
-            true,
-        },
-      ).start();
-
-
-      void SplashScreen
-        .hideAsync()
-        .catch(
-          () => {},
-        );
-    }, [
-      introVideoOpacity,
-    ]);
-
-
-  const handleIntroVideoEnd =
-    useCallback(() => {
-      setIntroVideoEnded(
-        true,
-      );
-    }, []);
-
-
-  useEffect(() => {
     if (
-      !showIntro ||
-      !introVideoEnded ||
-      !confindustriaLogosReady ||
-      !authStateReady ||
-      transitionStartedRef.current
+        value === 'how' ||
+        value === 'bandi' ||
+        value === 'invite' ||
+        value === 'profile' ||
+        value === 'setup'
     ) {
-      return;
+        return value;
     }
 
+    return undefined;
+}
 
-    transitionStartedRef.current =
-      true;
+function getCurrentNavItem(
+    pathname: string,
+): AiditNavItem {
+    if (
+        pathname ===
+        '/how-it-works'
+    ) {
+        return 'how';
+    }
 
+    if (
+        pathname ===
+        '/invite'
+    ) {
+        return 'invite';
+    }
 
-    const transitionTimer =
-      setTimeout(() => {
-        Animated.parallel([
+    if (
+        pathname ===
+        '/profile'
+    ) {
+        return 'profile';
+    }
 
-          Animated.timing(
-            introOpacity,
-            {
-              toValue:
+    return 'bandi';
+}
+
+type AiditIntroVideoProps = {
+    onEnd:
+        () => void;
+
+    onFirstFrameReady:
+        () => void;
+};
+
+function AiditIntroVideo({
+    onEnd,
+    onFirstFrameReady,
+}: AiditIntroVideoProps) {
+    const finishedRef =
+        useRef(false);
+
+    const firstFrameHandledRef =
+        useRef(false);
+
+    const player =
+        useVideoPlayer(
+            INTRO_VIDEO_SOURCE,
+            (
+                videoPlayer,
+            ) => {
+                videoPlayer.loop =
+                    false;
+
+                videoPlayer.muted =
+                    false;
+
+                videoPlayer.volume =
+                    1;
+            },
+        );
+
+    const finishOnce =
+        useCallback(
+            () => {
+                if (
+                    finishedRef.current
+                ) {
+                    return;
+                }
+
+                finishedRef.current =
+                    true;
+
+                onEnd();
+            },
+            [
+                onEnd,
+            ],
+        );
+
+    const handleFirstFrameRender =
+        useCallback(
+            () => {
+                if (
+                    firstFrameHandledRef.current
+                ) {
+                    return;
+                }
+
+                firstFrameHandledRef.current =
+                    true;
+
+                player.play();
+
+                onFirstFrameReady();
+            },
+            [
+                player,
+                onFirstFrameReady,
+            ],
+        );
+
+    useEventListener(
+        player,
+        'playToEnd',
+        finishOnce,
+    );
+
+    useEffect(
+        () => {
+            const fallbackTimer =
+                setTimeout(
+                    finishOnce,
+                    INTRO_FALLBACK_MS,
+                );
+
+            return () => {
+                clearTimeout(
+                    fallbackTimer,
+                );
+            };
+        },
+        [
+            finishOnce,
+        ],
+    );
+
+    useEffect(
+        () => {
+            const fallbackTimer =
+                setTimeout(
+                    () => {
+                        if (
+                            firstFrameHandledRef.current
+                        ) {
+                            return;
+                        }
+
+                        firstFrameHandledRef.current =
+                            true;
+
+                        player.play();
+
+                        onFirstFrameReady();
+                    },
+                    INTRO_FIRST_FRAME_FALLBACK_MS,
+                );
+
+            return () => {
+                clearTimeout(
+                    fallbackTimer,
+                );
+            };
+        },
+        [
+            player,
+            onFirstFrameReady,
+        ],
+    );
+
+    useEffect(
+        () => {
+            const subscription =
+                AppState.addEventListener(
+                    'change',
+                    (
+                        nextState,
+                    ) => {
+                        if (
+                            finishedRef.current ||
+                            !firstFrameHandledRef.current
+                        ) {
+                            return;
+                        }
+
+                        if (
+                            nextState ===
+                            'active'
+                        ) {
+                            player.play();
+                        } else {
+                            player.pause();
+                        }
+                    },
+                );
+
+            return () => {
+                subscription.remove();
+            };
+        },
+        [
+            player,
+        ],
+    );
+
+    const handleSkip =
+        useCallback(
+            () => {
+                player.pause();
+
+                finishOnce();
+            },
+            [
+                player,
+                finishOnce,
+            ],
+        );
+
+    return (
+        <View
+            style={
+                styles.introVideoWrapper
+            }
+        >
+            <VideoView
+                player={
+                    player
+                }
+                style={
+                    styles.introVideo
+                }
+                contentFit="cover"
+                nativeControls={
+                    false
+                }
+                allowsPictureInPicture={
+                    false
+                }
+                allowsVideoFrameAnalysis={
+                    false
+                }
+                onFirstFrameRender={
+                    handleFirstFrameRender
+                }
+            />
+
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Salta introduzione"
+                hitSlop={
+                    12
+                }
+                onPress={
+                    handleSkip
+                }
+                style={({
+                    pressed,
+                }) => [
+                    styles.skipButton,
+
+                    pressed &&
+                        styles.skipButtonPressed,
+                ]}
+            >
+                <Text
+                    style={
+                        styles.skipButtonText
+                    }
+                >
+                    Salta
+                </Text>
+            </Pressable>
+        </View>
+    );
+}
+
+function RootLayoutContent() {
+    const pathname =
+        usePathname();
+
+    const {
+        user,
+
+        ready:
+            authReady,
+
+        profile,
+
+        profileReady,
+    } =
+        useAuth();
+
+    const authStateReady =
+        authReady &&
+        (
+            !user ||
+            profileReady
+        );
+
+    const hasOrganization =
+        Boolean(
+            user &&
+            profile?.organizationId,
+        );
+
+    const setupCompletionPending =
+        useAiditSetupCompletionPending();
+
+    const currentNavItem =
+        getCurrentNavItem(
+            pathname,
+        );
+
+    const [
+        showIntro,
+        setShowIntro,
+    ] =
+        useState(true);
+
+    const [
+        introVideoEnded,
+        setIntroVideoEnded,
+    ] =
+        useState(false);
+
+    const [
+        confindustriaLogosReady,
+        setConfindustriaLogosReady,
+    ] =
+        useState(false);
+
+    const transitionStartedRef =
+        useRef(false);
+
+    const nativeSplashHiddenRef =
+        useRef(false);
+
+    const introFinishedFrameRef =
+        useRef<
+            number | null
+        >(null);
+
+    const introOpacity =
+        useRef(
+            new Animated.Value(
+                1,
+            ),
+        ).current;
+
+    const introVideoOpacity =
+        useRef(
+            new Animated.Value(
                 0,
+            ),
+        ).current;
 
-              duration:
-                INTRO_EXIT_DURATION_MS,
+    /*
+     * Ogni nuovo avvio parte con l'intro
+     * considerata non ancora conclusa.
+     */
+    useEffect(
+        () => {
+            setAiditIntroFinished(
+                false,
+            );
 
-              easing:
-                Easing.out(
-                  Easing.cubic,
-                ),
+            return () => {
+                if (
+                    introFinishedFrameRef.current !==
+                    null
+                ) {
+                    cancelAnimationFrame(
+                        introFinishedFrameRef.current,
+                    );
+                }
 
-              useNativeDriver:
-                true,
+                setAiditIntroFinished(
+                    false,
+                );
+            };
+        },
+        [],
+    );
+
+    const handleConfindustriaLogosReady =
+        useCallback(
+            () => {
+                setConfindustriaLogosReady(
+                    true,
+                );
             },
-          ),
+            [],
+        );
 
+    const handleFirstFrameReady =
+        useCallback(
+            () => {
+                if (
+                    nativeSplashHiddenRef.current
+                ) {
+                    return;
+                }
 
-          Animated.timing(
-            appOpacity,
-            {
-              toValue:
-                1,
+                nativeSplashHiddenRef.current =
+                    true;
 
-              duration:
-                INTRO_EXIT_DURATION_MS,
+                Animated.timing(
+                    introVideoOpacity,
+                    {
+                        toValue:
+                            1,
 
-              easing:
-                Easing.out(
-                  Easing.cubic,
-                ),
+                        duration:
+                            INTRO_VIDEO_FADE_IN_MS,
 
-              useNativeDriver:
-                true,
+                        easing:
+                            Easing.out(
+                                Easing.cubic,
+                            ),
+
+                        useNativeDriver:
+                            true,
+                    },
+                ).start();
+
+                void SplashScreen
+                    .hideAsync()
+                    .catch(
+                        () => {},
+                    );
             },
-          ),
+            [
+                introVideoOpacity,
+            ],
+        );
 
-
-          Animated.timing(
-            appScale,
-            {
-              toValue:
-                1,
-
-              duration:
-                INTRO_EXIT_DURATION_MS,
-
-              easing:
-                Easing.out(
-                  Easing.cubic,
-                ),
-
-              useNativeDriver:
-                true,
+    const handleIntroVideoEnd =
+        useCallback(
+            () => {
+                setIntroVideoEnded(
+                    true,
+                );
             },
-          ),
+            [],
+        );
 
-        ]).start(
-          ({
-            finished,
-          }) => {
+    /*
+     * VIDEO → APP
+     *
+     * L'app è già pronta sotto il video.
+     * Facciamo dissolvere soltanto il layer video.
+     *
+     * Soltanto DOPO che quel layer è stato rimosso
+     * notifichiamo la review dei bandi.
+     */
+    useEffect(
+        () => {
             if (
-              !finished
+                !showIntro ||
+                !introVideoEnded ||
+                !confindustriaLogosReady ||
+                !authStateReady ||
+                transitionStartedRef.current
             ) {
-              return;
+                return;
             }
 
+            transitionStartedRef.current =
+                true;
 
-            setShowIntro(
-              false,
-            );
-          },
-        );
-      }, INTRO_END_HOLD_MS);
+            const transitionTimer =
+                setTimeout(
+                    () => {
+                        Animated.timing(
+                            introOpacity,
+                            {
+                                toValue:
+                                    0,
 
+                                duration:
+                                    INTRO_EXIT_DURATION_MS,
 
-    return () => {
-      clearTimeout(
-        transitionTimer,
-      );
-    };
-  }, [
-    showIntro,
-    introVideoEnded,
-    confindustriaLogosReady,
-    authStateReady,
-    introOpacity,
-    appOpacity,
-    appScale,
-  ]);
+                                easing:
+                                    Easing.bezier(
+                                        0.22,
+                                        1,
+                                        0.36,
+                                        1,
+                                    ),
 
+                                useNativeDriver:
+                                    true,
+                            },
+                        ).start(
+                            ({
+                                finished,
+                            }) => {
+                                if (
+                                    !finished
+                                ) {
+                                    return;
+                                }
 
-  return (
-    <ConfindustriaLogoProvider
-      onReady={
-        handleConfindustriaLogosReady
-      }>
+                                /*
+                                 * Prepariamo PRIMA la schermata sottostante.
+                                 *
+                                 * In precedenza rimuovevamo il video e soltanto
+                                 * al frame successivo montavamo l'animazione della
+                                 * schermata sottostante. Quel singolo frame poteva
+                                 * mostrare il background / contenuto intermedio e
+                                 * sembrare un glitch.
+                                 *
+                                 * Ora rendiamo pronta la UI mentre il layer video
+                                 * è già completamente trasparente, poi rimuoviamo
+                                 * fisicamente l'overlay al frame successivo.
+                                 */
+                                setAiditIntroFinished(
+                                    true,
+                                );
 
+                                introFinishedFrameRef.current =
+                                    requestAnimationFrame(
+                                        () => {
+                                            introFinishedFrameRef.current =
+                                                null;
 
-      <View
-        style={
-          styles.root
-        }>
+                                            setShowIntro(
+                                                false,
+                                            );
+                                        },
+                                    );
+                            },
+                        );
+                    },
+                    INTRO_END_HOLD_MS,
+                );
 
+            return () => {
+                clearTimeout(
+                    transitionTimer,
+                );
+            };
+        },
+        [
+            showIntro,
+            introVideoEnded,
+            confindustriaLogosReady,
+            authStateReady,
+            introOpacity,
+        ],
+    );
 
-        <Animated.View
-          style={[
-            styles.appContent,
-
-            {
-              opacity:
-                appOpacity,
-
-              transform: [
-                {
-                  scale:
-                    appScale,
-                },
-              ],
-            },
-          ]}>
-
-
-          <Stack
-            screenOptions={{
-              headerShown:
-                false,
-
-              animation:
-                'simple_push',
-
-              animationDuration:
-                260,
-
-              contentStyle: {
-                backgroundColor:
-                  AiditColors.background,
-              },
-            }}>
-
-
-            {/*
-             * Nessuna sessione Firebase.
-             *
-             * Questa è la prima schermata
-             * mostrata dopo il video.
-             */}
-            <Stack.Protected
-              guard={
-                !user
-              }>
-
-
-              <Stack.Screen
-                name="welcome"
-                options={{
-                  animation:
-                    'fade',
-                }}
-              />
-
-
-            </Stack.Protected>
-
-
-            {/*
-             * ACCESS
-             *
-             * Disponibile:
-             *
-             * - durante registrazione;
-             * - durante login;
-             * - per eventuale account
-             *   Firebase senza azienda.
-             */}
-            <Stack.Protected
-              guard={
-                !hasOrganization
-              }>
-
-
-              <Stack.Screen
-                name="access"
-                options={{
-                  animation:
-                    'simple_push',
-                }}
-              />
-
-
-            </Stack.Protected>
-
-
-            {/*
-             * AIDIT VERA.
-             *
-             * Serve:
-             *
-             * sessione Firebase
-             * +
-             * organizzazione.
-             */}
-            <Stack.Protected
-              guard={
-                hasOrganization
-              }>
-
-
-              <Stack.Screen
-                name="index"
-                options={({
-                  route,
-                }) => {
-                  const from =
-                    getFrom(
-                      route.params,
-                    );
-
-
-                  return {
-                    animationTypeForReplace:
-                      from ===
-                      'invite'
-                        ? 'pop'
-                        : 'push',
-                  };
-                }}
-              />
-
-
-              <Stack.Screen
-                name="how-it-works"
-                options={{
-                  animationTypeForReplace:
-                    'pop',
-                }}
-              />
-
-
-              <Stack.Screen
-                name="invite"
-                options={{
-                  animationTypeForReplace:
-                    'push',
-                }}
-              />
-
-
-            </Stack.Protected>
-
-
-          </Stack>
-
-
-          {authStateReady &&
-          hasOrganization ? (
-            <AiditBottomNav
-              current={
-                currentNavItem
-              }
-            />
-          ) : null}
-
-
-        </Animated.View>
-
-
-        {showIntro ? (
-          <Animated.View
-            pointerEvents="auto"
-            style={[
-              styles.introOverlay,
-
-              {
-                opacity:
-                  introOpacity,
-              },
-            ]}>
-
-
-            <Animated.View
-              style={[
-                styles.introVideoContainer,
-
-                {
-                  opacity:
-                    introVideoOpacity,
-                },
-              ]}>
-
-
-              <AiditIntroVideo
-                onEnd={
-                  handleIntroVideoEnd
+    return (
+        <ConfindustriaLogoProvider
+            onReady={
+                handleConfindustriaLogosReady
+            }
+        >
+            <View
+                style={
+                    styles.root
                 }
-                onFirstFrameReady={
-                  handleFirstFrameReady
-                }
-              />
+            >
+                <View
+                    style={
+                        styles.appContent
+                    }
+                >
+                    <Stack
+                        screenOptions={{
+                            headerShown:
+                                false,
 
+                            animation:
+                                'simple_push',
 
-            </Animated.View>
+                            animationDuration:
+                                300,
 
+                            contentStyle: {
+                                backgroundColor:
+                                    AiditColors.background,
+                            },
+                        }}
+                    >
+                        <Stack.Protected
+                            guard={
+                                !user
+                            }
+                        >
+                            <Stack.Screen
+                                name="welcome"
+                                options={{
+                                    animation:
+                                        'fade',
+                                }}
+                            />
+                        </Stack.Protected>
 
-          </Animated.View>
-        ) : null}
+                        <Stack.Protected
+                            guard={
+                                !hasOrganization ||
+                                setupCompletionPending
+                            }
+                        >
+                            <Stack.Screen
+                                name="access"
+                                options={{
+                                    /*
+                                     * L'onboarding possiede già le proprie
+                                     * animazioni interne.
+                                     *
+                                     * Una seconda animazione dello Stack
+                                     * mostrava per alcuni frame la schermata
+                                     * precedente sotto quella nuova.
+                                     */
+                                    animation:
+                                        'none',
+                                }}
+                            />
+                        </Stack.Protected>
 
+                        <Stack.Protected
+                            guard={
+                                hasOrganization
+                            }
+                        >
+                            <Stack.Screen
+                                name="index"
+                                options={({
+                                    route,
+                                }) => {
+                                    const from =
+                                        getFrom(
+                                            route.params,
+                                        );
 
-      </View>
+                                    if (
+                                        from ===
+                                        'setup'
+                                    ) {
+                                        return {
+                                            animation:
+                                                'none',
+                                        };
+                                    }
 
+                                    if (
+                                        from ===
+                                        'invite'
+                                    ) {
+                                        /*
+                                         * Invita è la pagina a sinistra di Bandi:
+                                         * tornando al centro Bandi entra da destra.
+                                         */
+                                        return {
+                                            animation:
+                                                'slide_from_right',
+                                        };
+                                    }
 
-    </ConfindustriaLogoProvider>
-  );
+                                    if (
+                                        from ===
+                                        'profile'
+                                    ) {
+                                        /*
+                                         * Profilo è la pagina a destra di Bandi:
+                                         * tornando al centro Bandi entra da sinistra.
+                                         */
+                                        return {
+                                            animation:
+                                                'slide_from_left',
+                                        };
+                                    }
+
+                                    return {
+                                        animation:
+                                            'simple_push',
+                                    };
+                                }}
+                            />
+
+                            <Stack.Screen
+                                name="how-it-works"
+                                options={{
+                                    animation:
+                                        'slide_from_right',
+                                }}
+                            />
+
+                            <Stack.Screen
+                                name="invite"
+                                options={{
+                                    /*
+                                     * Mappa mentale:
+                                     * Invita ← Bandi → Profilo
+                                     */
+                                    animation:
+                                        'slide_from_left',
+                                }}
+                            />
+
+                            <Stack.Screen
+                                name="profile"
+                                options={({
+                                    route,
+                                }) => {
+                                    const from =
+                                        getFrom(
+                                            route.params,
+                                        );
+
+                                    return {
+                                        animation:
+                                            from ===
+                                            'how'
+                                                ? 'slide_from_left'
+                                                : 'slide_from_right',
+                                    };
+                                }}
+                            />
+
+                        </Stack.Protected>
+                    </Stack>
+
+                    {authStateReady &&
+                    hasOrganization &&
+                    !setupCompletionPending ? (
+                        <AiditBottomNav
+                            current={
+                                currentNavItem
+                            }
+                        />
+                    ) : null}
+                </View>
+
+                {showIntro ? (
+                    <Animated.View
+                        pointerEvents="auto"
+                        style={[
+                            styles.introOverlay,
+
+                            {
+                                opacity:
+                                    introOpacity,
+                            },
+                        ]}
+                    >
+                        <Animated.View
+                            style={[
+                                styles.introVideoContainer,
+
+                                {
+                                    opacity:
+                                        introVideoOpacity,
+                                },
+                            ]}
+                        >
+                            <AiditIntroVideo
+                                onEnd={
+                                    handleIntroVideoEnd
+                                }
+                                onFirstFrameReady={
+                                    handleFirstFrameReady
+                                }
+                            />
+                        </Animated.View>
+                    </Animated.View>
+                ) : null}
+            </View>
+        </ConfindustriaLogoProvider>
+    );
 }
-
 
 export default function RootLayout() {
-  return (
-    <AuthProvider>
-      <RootLayoutContent />
-    </AuthProvider>
-  );
+    return (
+        <AuthProvider>
+            <RootLayoutContent />
+        </AuthProvider>
+    );
 }
 
-
 const styles =
-  StyleSheet.create({
-    root: {
-      flex:
-        1,
+    StyleSheet.create({
+        appContent: {
+            flex:
+                1,
 
-      backgroundColor:
-        AiditColors.background,
-    },
+            backgroundColor:
+                AiditColors.background,
+        },
 
+        introOverlay: {
+            position:
+                'absolute',
 
-    appContent: {
-      flex:
-        1,
+            top:
+                0,
 
-      backgroundColor:
-        AiditColors.background,
-    },
+            right:
+                0,
 
+            bottom:
+                0,
 
-    introOverlay: {
-      position:
-        'absolute',
+            left:
+                0,
 
-      top:
-        0,
+            zIndex:
+                1000,
 
-      right:
-        0,
+            elevation:
+                1000,
 
-      bottom:
-        0,
+            backgroundColor:
+                '#000000',
+        },
 
-      left:
-        0,
+        introVideo: {
+            position:
+                'absolute',
 
-      zIndex:
-        1000,
+            top:
+                0,
 
-      elevation:
-        1000,
+            right:
+                0,
 
-      backgroundColor:
-        '#000000',
-    },
+            bottom:
+                0,
 
+            left:
+                0,
+        },
 
-    introVideoContainer: {
-      flex:
-        1,
-    },
+        introVideoContainer: {
+            flex:
+                1,
+        },
 
+        introVideoWrapper: {
+            flex:
+                1,
 
-    introVideoWrapper: {
-      flex:
-        1,
+            overflow:
+                'hidden',
+        },
 
-      overflow:
-        'hidden',
-    },
+        root: {
+            flex:
+                1,
 
+            backgroundColor:
+                AiditColors.background,
+        },
 
-    introVideo: {
-      position:
-        'absolute',
+        skipButton: {
+            position:
+                'absolute',
 
-      top:
-        0,
+            alignSelf:
+                'center',
 
-      right:
-        0,
+            bottom:
+                38,
 
-      bottom:
-        0,
+            paddingHorizontal:
+                16,
 
-      left:
-        0,
-    },
+            paddingVertical:
+                7,
 
+            borderRadius:
+                18,
 
-    skipButton: {
-      position:
-        'absolute',
+            borderWidth:
+                1,
 
-      alignSelf:
-        'center',
+            borderColor:
+                'rgba(25,47,73,0.12)',
 
-      bottom:
-        38,
+            backgroundColor:
+                'rgba(255,255,255,0.26)',
+        },
 
-      paddingHorizontal:
-        16,
+        skipButtonPressed: {
+            opacity:
+                0.55,
+        },
 
-      paddingVertical:
-        7,
+        skipButtonText: {
+            color:
+                'rgba(27,48,72,0.58)',
 
-      borderRadius:
-        18,
+            fontSize:
+                12,
 
-      borderWidth:
-        1,
+            lineHeight:
+                16,
 
-      borderColor:
-        'rgba(25, 47, 73, 0.12)',
+            fontWeight:
+                '600',
 
-      backgroundColor:
-        'rgba(255, 255, 255, 0.26)',
-    },
-
-
-    skipButtonPressed: {
-      opacity:
-        0.55,
-    },
-
-
-    skipButtonText: {
-      color:
-        'rgba(27, 48, 72, 0.58)',
-
-      fontSize:
-        12,
-
-      lineHeight:
-        16,
-
-      fontWeight:
-        '600',
-
-      letterSpacing:
-        0.15,
-    },
-  });
+            letterSpacing:
+                0.15,
+        },
+    });

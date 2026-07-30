@@ -1,5 +1,6 @@
 import {
     useMemo,
+    useRef,
     useState,
 } from 'react';
 
@@ -8,6 +9,8 @@ import {
     Alert,
     KeyboardAvoidingView,
     Modal,
+    Animated as NativeAnimated,
+    Easing as NativeEasing,
     Platform,
     Pressable,
     ScrollView,
@@ -30,9 +33,18 @@ import {
     SafeAreaView,
 } from 'react-native-safe-area-context';
 
+import Animated, {
+    Easing,
+    FadeInDown,
+} from 'react-native-reanimated';
+
 import {
     AiditAgent,
 } from '@/components/aidit/AiditAgent';
+
+import {
+    SelectionDropdown,
+} from '@/components/forms/SelectionDropdown';
 
 import {
     ConfindustriaLogo,
@@ -43,23 +55,24 @@ import {
 } from '@/constants/aidit-theme';
 
 import {
+    setAiditSetupCompletionPending,
+} from '@/lib/aidit-ui-state';
+
+import {
     useAuth,
     type CompanySize,
 } from '@/context/AuthContext';
-
 
 type OnboardingStep =
   | 1
   | 2
   | 3;
 
-
 type Option = {
   id: string;
 
   label: string;
 };
-
 
 const REGIONS: Option[] = [
   {
@@ -144,7 +157,6 @@ const REGIONS: Option[] = [
   },
 ];
 
-
 const COMPANY_SIZES: {
   id: CompanySize;
 
@@ -167,7 +179,6 @@ const COMPANY_SIZES: {
     label: 'Grande',
   },
 ];
-
 
 const SECTORS: Option[] = [
   {
@@ -224,7 +235,6 @@ const SECTORS: Option[] = [
   },
 ];
 
-
 const INTERESTS: Option[] = [
   {
     id: 'all',
@@ -264,7 +274,6 @@ const INTERESTS: Option[] = [
   },
 ];
 
-
 function getErrorMessage(
   error: unknown,
 ) {
@@ -274,7 +283,6 @@ function getErrorMessage(
         code?: string;
       }
     )?.code;
-
 
   switch (
     code
@@ -337,7 +345,6 @@ function getErrorMessage(
   }
 }
 
-
 function toggleValue(
   values: string[],
   value: string,
@@ -356,13 +363,11 @@ function toggleValue(
     );
   }
 
-
   return [
     ...values,
     value,
   ];
 }
-
 
 function getRegionSummary(
   values: string[],
@@ -373,7 +378,6 @@ function getRegionSummary(
   ) {
     return 'Seleziona';
   }
-
 
   if (
     values.length ===
@@ -388,16 +392,13 @@ function getRegionSummary(
     )?.label ?? '1 regione';
   }
 
-
   return `${values.length} regioni selezionate`;
 }
-
 
 type ProgressProps = {
   step:
     OnboardingStep;
 };
-
 
 function OnboardingProgress({
   step,
@@ -408,13 +409,25 @@ function OnboardingProgress({
     'Account',
   ];
 
-
   return (
-    <View
+    <Animated.View
+      entering={
+        FadeInDown
+          .duration(
+            380,
+          )
+          .delay(
+            110,
+          )
+          .easing(
+            Easing.out(
+              Easing.cubic,
+            ),
+          )
+      }
       style={
         styles.progressRoot
       }>
-
 
       {labels.map(
         (
@@ -425,16 +438,13 @@ function OnboardingProgress({
             index +
             1;
 
-
           const active =
             number <=
             step;
 
-
           const completed =
             number <
             step;
-
 
           return (
             <View
@@ -444,7 +454,6 @@ function OnboardingProgress({
               style={
                 styles.progressItem
               }>
-
 
               {index >
               0 ? (
@@ -459,7 +468,6 @@ function OnboardingProgress({
                 />
               ) : null}
 
-
               <View
                 style={[
                   styles.progressDot,
@@ -467,7 +475,6 @@ function OnboardingProgress({
                   active &&
                     styles.progressDotActive,
                 ]}>
-
 
                 <Text
                   style={[
@@ -481,9 +488,7 @@ function OnboardingProgress({
                     : number}
                 </Text>
 
-
               </View>
-
 
               <Text
                 style={[
@@ -495,17 +500,14 @@ function OnboardingProgress({
                 {label}
               </Text>
 
-
             </View>
           );
         },
       )}
 
-
-    </View>
+    </Animated.View>
   );
 }
-
 
 type ChipProps = {
   label: string;
@@ -514,7 +516,6 @@ type ChipProps = {
 
   onPress: () => void;
 };
-
 
 function ChoiceChip({
   label,
@@ -538,7 +539,6 @@ function ChoiceChip({
           styles.pressed,
       ]}>
 
-
       {selected ? (
         <Text
           style={
@@ -547,7 +547,6 @@ function ChoiceChip({
           ✓
         </Text>
       ) : null}
-
 
       <Text
         style={[
@@ -559,11 +558,9 @@ function ChoiceChip({
         {label}
       </Text>
 
-
     </Pressable>
   );
 }
-
 
 type RegionModalProps = {
   visible: boolean;
@@ -579,7 +576,6 @@ type RegionModalProps = {
   onClose:
     () => void;
 };
-
 
 function RegionModal({
   visible,
@@ -599,18 +595,15 @@ function RegionModal({
         onClose
       }>
 
-
       <SafeAreaView
         style={
           styles.modalRoot
         }>
 
-
         <View
           style={
             styles.modalHeader
           }>
-
 
           <View>
             <Text
@@ -620,7 +613,6 @@ function RegionModal({
               {title}
             </Text>
 
-
             <Text
               style={
                 styles.modalSubtitle
@@ -628,7 +620,6 @@ function RegionModal({
               Puoi sceglierne più di una.
             </Text>
           </View>
-
 
           <Pressable
             hitSlop={
@@ -638,7 +629,6 @@ function RegionModal({
               onClose
             }>
 
-
             <Text
               style={
                 styles.modalDone
@@ -646,12 +636,9 @@ function RegionModal({
               Fatto
             </Text>
 
-
           </Pressable>
 
-
         </View>
-
 
         <ScrollView
           showsVerticalScrollIndicator={
@@ -661,7 +648,6 @@ function RegionModal({
             styles.modalList
           }>
 
-
           {REGIONS.map(
             (
               region,
@@ -670,7 +656,6 @@ function RegionModal({
                 values.includes(
                   region.id,
                 );
-
 
               return (
                 <Pressable
@@ -694,14 +679,12 @@ function RegionModal({
                       styles.pressed,
                   ]}>
 
-
                   <Text
                     style={
                       styles.regionLabel
                     }>
                     {region.label}
                   </Text>
-
 
                   <View
                     style={[
@@ -710,7 +693,6 @@ function RegionModal({
                       selected &&
                         styles.regionCheckSelected,
                     ]}>
-
 
                     {selected ? (
                       <Text
@@ -721,31 +703,359 @@ function RegionModal({
                       </Text>
                     ) : null}
 
-
                   </View>
-
 
                 </Pressable>
               );
             },
           )}
 
-
         </ScrollView>
 
-
       </SafeAreaView>
-
 
     </Modal>
   );
 }
 
+function SetupCompleteScreen({
+  ready,
+  onContinue,
+}: {
+  ready: boolean;
+  onContinue: () => void;
+}) {
+  const [leaving, setLeaving] =
+    useState(false);
+
+  const foregroundOpacity =
+    useRef(
+      new NativeAnimated.Value(
+        1,
+      ),
+    ).current;
+
+  const foregroundY =
+    useRef(
+      new NativeAnimated.Value(
+        0,
+      ),
+    ).current;
+
+  function handleContinue() {
+    if (
+      !ready ||
+      leaving
+    ) {
+      return;
+    }
+
+    setLeaving(
+      true,
+    );
+
+    /*
+     * Muoviamo soltanto il contenuto. Il background rimane
+     * opaco per tutta la transizione: così non può comparire
+     * la Home / review sottostante durante il fade.
+     */
+    NativeAnimated.parallel([
+      NativeAnimated.timing(
+        foregroundOpacity,
+        {
+          toValue:
+            0,
+
+          duration:
+            180,
+
+          easing:
+            NativeEasing.out(
+              NativeEasing.cubic,
+            ),
+
+          useNativeDriver:
+            true,
+        },
+      ),
+
+      NativeAnimated.timing(
+        foregroundY,
+        {
+          toValue:
+            -8,
+
+          duration:
+            180,
+
+          easing:
+            NativeEasing.out(
+              NativeEasing.cubic,
+            ),
+
+          useNativeDriver:
+            true,
+        },
+      ),
+    ]).start(
+      ({ finished }) => {
+        if (
+          finished
+        ) {
+          onContinue();
+        } else {
+          setLeaving(
+            false,
+          );
+        }
+      },
+    );
+  }
+
+  return (
+    <View
+      style={
+        styles.root
+      }>
+
+      <LinearGradient
+        colors={[
+          '#FFFFFF',
+          '#F5F9FF',
+          '#EDF4FD',
+        ]}
+        style={
+          StyleSheet.absoluteFill
+        }
+      />
+
+      <SafeAreaView
+        style={
+          styles.completionSafeArea
+        }>
+
+        <NativeAnimated.View
+          style={[
+            styles.completionForeground,
+
+            {
+              opacity:
+                foregroundOpacity,
+
+              transform: [
+                {
+                  translateY:
+                    foregroundY,
+                },
+              ],
+            },
+          ]}>
+
+        <Animated.View
+          entering={
+            FadeInDown
+              .duration(
+                380,
+              )
+              .delay(
+                40,
+              )
+              .easing(
+                Easing.out(
+                  Easing.cubic,
+                ),
+              )
+          }
+          style={
+            styles.completionBrand
+          }>
+
+          <ConfindustriaLogo
+            tone="aidit"
+            style={
+              styles.completionBrandLogo
+            }
+          />
+
+          <Text
+            style={
+              styles.completionBrandText
+            }>
+            CONFINDUSTRIA
+          </Text>
+
+        </Animated.View>
+
+        <View
+          style={
+            styles.completionMain
+          }>
+
+          <Animated.View
+            entering={
+              FadeInDown
+                .duration(
+                  480,
+                )
+                .delay(
+                  150,
+                )
+                .easing(
+                  Easing.out(
+                    Easing.cubic,
+                  ),
+                )
+            }
+            style={
+              styles.completionAgent
+            }>
+
+            <AiditAgent
+              size={
+                96
+              }
+              mode="success"
+            />
+
+          </Animated.View>
+
+          <Animated.View
+            entering={
+              FadeInDown
+                .duration(
+                  450,
+                )
+                .delay(
+                  280,
+                )
+                .easing(
+                  Easing.out(
+                    Easing.cubic,
+                  ),
+                )
+            }
+            style={
+              styles.completionCopy
+            }>
+
+            <Text
+              style={
+                styles.completionKicker
+              }>
+              ✓ CONFIGURAZIONE COMPLETATA
+            </Text>
+
+            <Text
+              style={
+                styles.completionTitle
+              }>
+              AIDIT è pronto.
+            </Text>
+
+            <Text
+              style={
+                styles.completionSubtitle
+              }>
+              Da ora lavora per la tua azienda.
+            </Text>
+
+          </Animated.View>
+
+        </View>
+
+        <Animated.View
+          entering={
+            FadeInDown
+              .duration(
+                460,
+              )
+              .delay(
+                430,
+              )
+              .easing(
+                Easing.out(
+                  Easing.cubic,
+                ),
+              )
+          }
+          style={
+            styles.completionBottom
+          }>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={
+              !ready ||
+              leaving
+            }
+            onPress={
+              handleContinue
+            }
+            style={({
+              pressed,
+            }) => [
+              styles.completionButtonOuter,
+
+              (
+                !ready ||
+                leaving
+              ) &&
+                styles.completionButtonDisabled,
+
+              pressed &&
+              ready &&
+              !leaving &&
+                styles.pressed,
+            ]}>
+
+            <LinearGradient
+              colors={[
+                AiditColors.blue,
+                AiditColors.blue2,
+              ]}
+              start={{
+                x: 0,
+                y: 0,
+              }}
+              end={{
+                x: 1,
+                y: 1,
+              }}
+              style={
+                styles.completionButton
+              }>
+
+              {ready ? (
+                <Text
+                  style={
+                    styles.completionButtonText
+                  }>
+                  Continua
+                </Text>
+              ) : (
+                <ActivityIndicator
+                  size="small"
+                  color="#FFFFFF"
+                />
+              )}
+
+            </LinearGradient>
+
+          </Pressable>
+
+        </Animated.View>
+
+        </NativeAnimated.View>
+
+      </SafeAreaView>
+
+    </View>
+  );
+}
 
 export default function AccessScreen() {
   const router =
     useRouter();
-
 
   const params =
     useLocalSearchParams<{
@@ -754,7 +1064,6 @@ export default function AccessScreen() {
         | string[];
     }>();
 
-
   const rawMode =
     Array.isArray(
       params.mode,
@@ -762,11 +1071,9 @@ export default function AccessScreen() {
       ? params.mode[0]
       : params.mode;
 
-
   const isLogin =
     rawMode ===
     'login';
-
 
   const {
     user,
@@ -779,7 +1086,6 @@ export default function AccessScreen() {
     resetPassword,
   } =
     useAuth();
-
 
   /*
    * ==========================================
@@ -796,11 +1102,45 @@ export default function AccessScreen() {
 
 
   const [
+    stepTransitioning,
+    setStepTransitioning,
+  ] =
+    useState(
+      false,
+    );
+
+  const [
+    registrationComplete,
+    setRegistrationComplete,
+  ] =
+    useState(
+      false,
+    );
+
+  const onboardingScrollRef =
+    useRef<ScrollView>(
+      null,
+    );
+
+  const onboardingPageOpacity =
+    useRef(
+      new NativeAnimated.Value(
+        1,
+      ),
+    ).current;
+
+  const onboardingPageY =
+    useRef(
+      new NativeAnimated.Value(
+        0,
+      ),
+    ).current;
+
+  const [
     inviteCode,
     setInviteCode,
   ] =
     useState('');
-
 
   const [
     verifiedCode,
@@ -809,7 +1149,6 @@ export default function AccessScreen() {
     useState<string | null>(
       null,
     );
-
 
   /*
    * ==========================================
@@ -822,13 +1161,11 @@ export default function AccessScreen() {
   ] =
     useState('');
 
-
   const [
     vatNumber,
     setVatNumber,
   ] =
     useState('');
-
 
   const [
     operatingRegions,
@@ -838,7 +1175,6 @@ export default function AccessScreen() {
       [],
     );
 
-
   const [
     companySize,
     setCompanySize,
@@ -847,7 +1183,6 @@ export default function AccessScreen() {
       null,
     );
 
-
   const [
     sectors,
     setSectors,
@@ -855,7 +1190,6 @@ export default function AccessScreen() {
     useState<string[]>(
       [],
     );
-
 
   /*
    * "Tutte" è il default.
@@ -873,7 +1207,6 @@ export default function AccessScreen() {
       ],
     );
 
-
   const [
     useOperatingRegions,
     setUseOperatingRegions,
@@ -882,7 +1215,6 @@ export default function AccessScreen() {
       true,
     );
 
-
   const [
     opportunityRegions,
     setOpportunityRegions,
@@ -890,7 +1222,6 @@ export default function AccessScreen() {
     useState<string[]>(
       [],
     );
-
 
   /*
    * ==========================================
@@ -903,20 +1234,17 @@ export default function AccessScreen() {
   ] =
     useState('');
 
-
   const [
     email,
     setEmail,
   ] =
     useState('');
 
-
   const [
     password,
     setPassword,
   ] =
     useState('');
-
 
   const [
     showPassword,
@@ -925,7 +1253,6 @@ export default function AccessScreen() {
     useState(
       false,
     );
-
 
   /*
    * ==========================================
@@ -940,7 +1267,6 @@ export default function AccessScreen() {
       false,
     );
 
-
   const [
     checkingCode,
     setCheckingCode,
@@ -948,7 +1274,6 @@ export default function AccessScreen() {
     useState(
       false,
     );
-
 
   const [
     operatingRegionsModal,
@@ -958,7 +1283,6 @@ export default function AccessScreen() {
       false,
     );
 
-
   const [
     opportunityRegionsModal,
     setOpportunityRegionsModal,
@@ -967,19 +1291,16 @@ export default function AccessScreen() {
       false,
     );
 
-
   const normalizedVat =
     vatNumber.replace(
       /\D/g,
       '',
     );
 
-
   const effectiveOpportunityRegions =
     useOperatingRegions
       ? operatingRegions
       : opportunityRegions;
-
 
   const companyStepValid =
     useMemo(
@@ -1022,7 +1343,6 @@ export default function AccessScreen() {
       ],
     );
 
-
   const accountStepValid =
     displayName
       .trim()
@@ -1039,6 +1359,243 @@ export default function AccessScreen() {
       8;
 
 
+  const readyToEnterApp =
+    Boolean(
+      user &&
+      profile?.organizationId,
+    );
+
+
+  /*
+   * ==========================================
+   * TRANSIZIONE TRA GLI STEP
+   * ==========================================
+   *
+   * Prima il cambio di step avveniva subito.
+   * Se l'utente era in fondo allo Step 2, il contenuto
+   * molto lungo veniva sostituito con lo Step 3 più corto:
+   * la ScrollView correggeva la propria posizione e si vedeva
+   * quel salto improvviso verso l'alto PRIMA dell'animazione.
+   *
+   * Adesso facciamo l'opposto:
+   *
+   * 1. il viewport attuale esce esattamente dove si trova;
+   * 2. quando è invisibile cambiamo step e riportiamo lo scroll a 0;
+   * 3. il nuovo step entra soltanto dopo.
+   *
+   * Il riposizionamento esiste ancora, ma avviene mentre la pagina
+   * è invisibile e quindi non può produrre il glitch.
+   */
+  function transitionToStep(
+    nextStep: OnboardingStep,
+  ) {
+    if (
+      stepTransitioning ||
+      nextStep ===
+        step
+    ) {
+      return;
+    }
+
+    setStepTransitioning(
+      true,
+    );
+
+    NativeAnimated.parallel([
+      NativeAnimated.timing(
+        onboardingPageOpacity,
+        {
+          toValue:
+            0,
+
+          duration:
+            165,
+
+          easing:
+            NativeEasing.out(
+              NativeEasing.cubic,
+            ),
+
+          useNativeDriver:
+            true,
+        },
+      ),
+
+      NativeAnimated.timing(
+        onboardingPageY,
+        {
+          toValue:
+            -9,
+
+          duration:
+            165,
+
+          easing:
+            NativeEasing.out(
+              NativeEasing.cubic,
+            ),
+
+          useNativeDriver:
+            true,
+        },
+      ),
+    ]).start(
+      ({
+        finished,
+      }) => {
+        if (
+          !finished
+        ) {
+          setStepTransitioning(
+            false,
+          );
+
+          return;
+        }
+
+        setStep(
+          nextStep,
+        );
+
+        onboardingPageY.setValue(
+          10,
+        );
+
+        requestAnimationFrame(
+          () => {
+            onboardingScrollRef.current?.scrollTo({
+              y:
+                0,
+
+              animated:
+                false,
+            });
+
+            requestAnimationFrame(
+              () => {
+                NativeAnimated.parallel([
+                  NativeAnimated.timing(
+                    onboardingPageOpacity,
+                    {
+                      toValue:
+                        1,
+
+                      duration:
+                        310,
+
+                      easing:
+                        NativeEasing.out(
+                          NativeEasing.cubic,
+                        ),
+
+                      useNativeDriver:
+                        true,
+                    },
+                  ),
+
+                  NativeAnimated.timing(
+                    onboardingPageY,
+                    {
+                      toValue:
+                        0,
+
+                      duration:
+                        330,
+
+                      easing:
+                        NativeEasing.out(
+                          NativeEasing.cubic,
+                        ),
+
+                      useNativeDriver:
+                        true,
+                    },
+                  ),
+                ]).start(
+                  () => {
+                    setStepTransitioning(
+                      false,
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  function transitionToSetupComplete() {
+    return new Promise<void>(
+      (
+        resolve,
+      ) => {
+        setStepTransitioning(
+          true,
+        );
+
+        NativeAnimated.parallel([
+          NativeAnimated.timing(
+            onboardingPageOpacity,
+            {
+              toValue:
+                0,
+
+              duration:
+                210,
+
+              easing:
+                NativeEasing.out(
+                  NativeEasing.cubic,
+                ),
+
+              useNativeDriver:
+                true,
+            },
+          ),
+
+          NativeAnimated.timing(
+            onboardingPageY,
+            {
+              toValue:
+                -8,
+
+              duration:
+                210,
+
+              easing:
+                NativeEasing.out(
+                  NativeEasing.cubic,
+                ),
+
+              useNativeDriver:
+                true,
+            },
+          ),
+        ]).start(
+          () => {
+            /*
+             * Il vecchio Step 3 resta invisibile fino al suo
+             * smontaggio. Non riportiamo opacity a 1 prima di
+             * setRegistrationComplete(): farlo poteva mostrare
+             * lo Step 3 per un frame dietro la schermata finale.
+             */
+            setStepTransitioning(
+              false,
+            );
+
+            setRegistrationComplete(
+              true,
+            );
+
+            resolve();
+          },
+        );
+      },
+    );
+  }
+
   /*
    * ==========================================
    * INVITO
@@ -1051,7 +1608,6 @@ export default function AccessScreen() {
       value,
     );
 
-
     if (
       verifiedCode
     ) {
@@ -1061,14 +1617,12 @@ export default function AccessScreen() {
     }
   }
 
-
   async function handleInviteContinue() {
     if (
       checkingCode
     ) {
       return;
     }
-
 
     if (
       inviteCode
@@ -1081,15 +1635,12 @@ export default function AccessScreen() {
         'Lo trovi nella mail ricevuta da Confindustria.',
       );
 
-
       return;
     }
-
 
     setCheckingCode(
       true,
     );
-
 
     try {
       const code =
@@ -1097,18 +1648,15 @@ export default function AccessScreen() {
           inviteCode,
         );
 
-
       setVerifiedCode(
         code,
       );
-
 
       setInviteCode(
         code,
       );
 
-
-      setStep(
+      transitionToStep(
         2,
       );
     } catch (
@@ -1117,7 +1665,6 @@ export default function AccessScreen() {
       setVerifiedCode(
         null,
       );
-
 
       Alert.alert(
         'Codice non valido',
@@ -1131,7 +1678,6 @@ export default function AccessScreen() {
       );
     }
   }
-
 
   /*
    * ==========================================
@@ -1151,10 +1697,8 @@ export default function AccessScreen() {
         ],
       );
 
-
       return;
     }
-
 
     const withoutAll =
       interests.filter(
@@ -1165,13 +1709,11 @@ export default function AccessScreen() {
           'all',
       );
 
-
     const next =
       toggleValue(
         withoutAll,
         value,
       );
-
 
     /*
      * Se deseleziona tutto,
@@ -1188,7 +1730,6 @@ export default function AccessScreen() {
     );
   }
 
-
   function handleCustomTerritories() {
     if (
       opportunityRegions.length ===
@@ -1199,12 +1740,10 @@ export default function AccessScreen() {
       );
     }
 
-
     setUseOperatingRegions(
       false,
     );
   }
-
 
   /*
    * ==========================================
@@ -1223,10 +1762,8 @@ export default function AccessScreen() {
         'Inserisci il nome dell’azienda.',
       );
 
-
       return;
     }
-
 
     if (
       normalizedVat.length !==
@@ -1237,10 +1774,8 @@ export default function AccessScreen() {
         'Inserisci una Partita IVA di 11 cifre.',
       );
 
-
       return;
     }
-
 
     if (
       operatingRegions.length ===
@@ -1251,10 +1786,8 @@ export default function AccessScreen() {
         'Seleziona almeno una regione.',
       );
 
-
       return;
     }
-
 
     if (
       !companySize
@@ -1264,10 +1797,8 @@ export default function AccessScreen() {
         'Seleziona la dimensione dell’azienda.',
       );
 
-
       return;
     }
-
 
     if (
       sectors.length ===
@@ -1278,10 +1809,8 @@ export default function AccessScreen() {
         'Seleziona almeno un settore.',
       );
 
-
       return;
     }
-
 
     if (
       effectiveOpportunityRegions.length ===
@@ -1292,10 +1821,8 @@ export default function AccessScreen() {
         'Seleziona almeno una regione.',
       );
 
-
       return;
     }
-
 
     if (
       !companyStepValid
@@ -1303,12 +1830,10 @@ export default function AccessScreen() {
       return;
     }
 
-
-    setStep(
+    transitionToStep(
       3,
     );
   }
-
 
   /*
    * ==========================================
@@ -1322,37 +1847,31 @@ export default function AccessScreen() {
       return;
     }
 
-
     if (
       !verifiedCode
     ) {
-      setStep(
+      transitionToStep(
         1,
       );
-
 
       Alert.alert(
         'Verifica il codice',
         'Il codice deve essere verificato prima di continuare.',
       );
 
-
       return;
     }
-
 
     if (
       !companySize ||
       !companyStepValid
     ) {
-      setStep(
+      transitionToStep(
         2,
       );
 
-
       return;
     }
-
 
     if (
       password.length <
@@ -1363,10 +1882,8 @@ export default function AccessScreen() {
         'Usa almeno 8 caratteri.',
       );
 
-
       return;
     }
-
 
     if (
       !accountStepValid
@@ -1376,15 +1893,22 @@ export default function AccessScreen() {
         'Inserisci nome, email e password.',
       );
 
-
       return;
     }
 
+    /*
+     * Manteniamo /access valida anche quando Firebase
+     * aggiungerà organizationId al profilo.
+     * In questo modo possiamo mostrare la schermata
+     * di completamento prima di entrare nell'app.
+     */
+    setAiditSetupCompletionPending(
+      true,
+    );
 
     setLoading(
       true,
     );
-
 
     try {
       await registerCompany({
@@ -1415,9 +1939,15 @@ export default function AccessScreen() {
 
         password,
       });
+
+      await transitionToSetupComplete();
     } catch (
       error
     ) {
+      setAiditSetupCompletionPending(
+        false,
+      );
+
       Alert.alert(
         'Registrazione non riuscita',
         getErrorMessage(
@@ -1431,6 +1961,36 @@ export default function AccessScreen() {
     }
   }
 
+  function handleSetupCompleteContinue() {
+    if (
+      !readyToEnterApp
+    ) {
+      return;
+    }
+
+    /*
+     * Prima portiamo lo stack sulla Home mentre /access
+     * è ancora consentita. Nel frame successivo liberiamo
+     * definitivamente l'onboarding.
+     */
+    router.replace({
+      pathname:
+        '/',
+
+      params: {
+        from:
+          'setup',
+      },
+    });
+
+    requestAnimationFrame(
+      () => {
+        setAiditSetupCompletionPending(
+          false,
+        );
+      },
+    );
+  }
 
   /*
    * ==========================================
@@ -1443,7 +2003,6 @@ export default function AccessScreen() {
     ) {
       return;
     }
-
 
     if (
       email
@@ -1459,15 +2018,12 @@ export default function AccessScreen() {
         'Inserisci email e password.',
       );
 
-
       return;
     }
-
 
     setLoading(
       true,
     );
-
 
     try {
       await login(
@@ -1490,11 +2046,9 @@ export default function AccessScreen() {
     }
   }
 
-
   async function handleResetPassword() {
     const cleanEmail =
       email.trim();
-
 
     if (
       cleanEmail.length ===
@@ -1505,16 +2059,13 @@ export default function AccessScreen() {
         'Scrivi prima l’email associata al tuo account.',
       );
 
-
       return;
     }
-
 
     try {
       await resetPassword(
         cleanEmail,
       );
-
 
       Alert.alert(
         'Email inviata',
@@ -1532,17 +2083,18 @@ export default function AccessScreen() {
     }
   }
 
-
   function goToLogin() {
+    setAiditSetupCompletionPending(
+      false,
+    );
+
     setPassword(
       '',
     );
 
-
     setShowPassword(
       false,
     );
-
 
     router.replace({
       pathname:
@@ -1555,22 +2107,22 @@ export default function AccessScreen() {
     });
   }
 
-
   function goToRegister() {
+    setAiditSetupCompletionPending(
+      false,
+    );
+
     setStep(
       1,
     );
-
 
     setPassword(
       '',
     );
 
-
     setShowPassword(
       false,
     );
-
 
     router.replace({
       pathname:
@@ -1583,37 +2135,46 @@ export default function AccessScreen() {
     });
   }
 
-
   function handleBack() {
     if (
       step ===
       3
     ) {
-      setStep(
+      transitionToStep(
         2,
       );
 
-
       return;
     }
-
 
     if (
       step ===
       2
     ) {
-      setStep(
+      transitionToStep(
         1,
       );
-
 
       return;
     }
 
-
     router.back();
   }
 
+  if (
+    registrationComplete
+  ) {
+    return (
+      <SetupCompleteScreen
+        ready={
+          readyToEnterApp
+        }
+        onContinue={
+          handleSetupCompleteContinue
+        }
+      />
+    );
+  }
 
   /*
    * ==========================================
@@ -1632,7 +2193,6 @@ export default function AccessScreen() {
           styles.root
         }>
 
-
         <LinearGradient
           colors={[
             '#FFFFFF',
@@ -1644,25 +2204,21 @@ export default function AccessScreen() {
           }
         />
 
-
         <SafeAreaView
           style={
             styles.safeArea
           }>
-
 
           <View
             style={
               styles.orphanContainer
             }>
 
-
             <AiditAgent
               size={
                 58
               }
             />
-
 
             <Text
               style={
@@ -1671,14 +2227,12 @@ export default function AccessScreen() {
               Account non collegato
             </Text>
 
-
             <Text
               style={
                 styles.orphanText
               }>
               Questo account non è ancora associato a un’azienda AIDIT.
             </Text>
-
 
             <Pressable
               onPress={
@@ -1688,7 +2242,6 @@ export default function AccessScreen() {
                 styles.orphanButton
               }>
 
-
               <Text
                 style={
                   styles.orphanButtonText
@@ -1696,20 +2249,15 @@ export default function AccessScreen() {
                 Esci
               </Text>
 
-
             </Pressable>
-
 
           </View>
 
-
         </SafeAreaView>
-
 
       </View>
     );
   }
-
 
   /*
    * ==========================================
@@ -1725,7 +2273,6 @@ export default function AccessScreen() {
           styles.root
         }>
 
-
         <LinearGradient
           colors={[
             '#FFFFFF',
@@ -1737,12 +2284,10 @@ export default function AccessScreen() {
           }
         />
 
-
         <SafeAreaView
           style={
             styles.safeArea
           }>
-
 
           <KeyboardAvoidingView
             behavior={
@@ -1755,7 +2300,6 @@ export default function AccessScreen() {
               styles.keyboard
             }>
 
-
             <ScrollView
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={
@@ -1765,15 +2309,26 @@ export default function AccessScreen() {
                 styles.loginScroll
               }>
 
-
               <BrandHeader />
 
-
-              <View
+              <Animated.View
+                entering={
+                  FadeInDown
+                    .duration(
+                      460,
+                    )
+                    .delay(
+                      180,
+                    )
+                    .easing(
+                      Easing.out(
+                        Easing.cubic,
+                      ),
+                    )
+                }
                 style={
                   styles.loginCard
                 }>
-
 
                 <Text
                   style={
@@ -1782,7 +2337,6 @@ export default function AccessScreen() {
                   Bentornato
                 </Text>
 
-
                 <Text
                   style={
                     styles.subtitle
@@ -1790,18 +2344,15 @@ export default function AccessScreen() {
                   Accedi al tuo account AIDIT.
                 </Text>
 
-
                 <View
                   style={
                     styles.formSpacing
                   }
                 />
 
-
                 <FieldLabel
                   text="Email"
                 />
-
 
                 <TextInput
                   value={
@@ -1823,18 +2374,15 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGap
                   }
                 />
 
-
                 <FieldLabel
                   text="Password"
                 />
-
 
                 <PasswordInput
                   value={
@@ -1859,7 +2407,6 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <Pressable
                   onPress={
                     handleResetPassword
@@ -1868,7 +2415,6 @@ export default function AccessScreen() {
                     styles.forgotButton
                   }>
 
-
                   <Text
                     style={
                       styles.forgotText
@@ -1876,9 +2422,7 @@ export default function AccessScreen() {
                     Password dimenticata?
                   </Text>
 
-
                 </Pressable>
-
 
                 <PrimaryButton
                   label="Accedi"
@@ -1890,7 +2434,6 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <Pressable
                   onPress={
                     goToRegister
@@ -1898,7 +2441,6 @@ export default function AccessScreen() {
                   style={
                     styles.secondaryAction
                   }>
-
 
                   <Text
                     style={
@@ -1914,26 +2456,19 @@ export default function AccessScreen() {
                     </Text>
                   </Text>
 
-
                 </Pressable>
 
-
-              </View>
-
+              </Animated.View>
 
             </ScrollView>
 
-
           </KeyboardAvoidingView>
 
-
         </SafeAreaView>
-
 
       </View>
     );
   }
-
 
   /*
    * ==========================================
@@ -1946,7 +2481,6 @@ export default function AccessScreen() {
         styles.root
       }>
 
-
       <LinearGradient
         colors={[
           '#FFFFFF',
@@ -1958,12 +2492,10 @@ export default function AccessScreen() {
         }
       />
 
-
       <SafeAreaView
         style={
           styles.safeArea
         }>
-
 
         <KeyboardAvoidingView
           behavior={
@@ -1976,8 +2508,30 @@ export default function AccessScreen() {
             styles.keyboard
           }>
 
+          <NativeAnimated.View
+            style={[
+              styles.onboardingViewport,
+
+              {
+                opacity:
+                  onboardingPageOpacity,
+
+                transform: [
+                  {
+                    translateY:
+                      onboardingPageY,
+                  },
+                ],
+              },
+            ]}>
 
           <ScrollView
+            ref={
+              onboardingScrollRef
+            }
+            scrollEnabled={
+              !stepTransitioning
+            }
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={
               false
@@ -1986,12 +2540,24 @@ export default function AccessScreen() {
               styles.onboardingScroll
             }>
 
-
-            <View
+            <Animated.View
+              entering={
+                FadeInDown
+                  .duration(
+                    360,
+                  )
+                  .delay(
+                    35,
+                  )
+                  .easing(
+                    Easing.out(
+                      Easing.cubic,
+                    ),
+                  )
+              }
               style={
                 styles.topBar
               }>
-
 
               <Pressable
                 onPress={
@@ -2004,7 +2570,6 @@ export default function AccessScreen() {
                   styles.backButton
                 }>
 
-
                 <Text
                   style={
                     styles.backText
@@ -2012,15 +2577,12 @@ export default function AccessScreen() {
                   ‹
                 </Text>
 
-
               </Pressable>
-
 
               <View
                 style={
                   styles.smallBrand
                 }>
-
 
                 <ConfindustriaLogo
                   tone="aidit"
@@ -2029,7 +2591,6 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <Text
                   style={
                     styles.smallBrandText
@@ -2037,9 +2598,7 @@ export default function AccessScreen() {
                   AIDIT
                 </Text>
 
-
               </View>
-
 
               <View
                 style={
@@ -2047,9 +2606,7 @@ export default function AccessScreen() {
                 }
               />
 
-
-            </View>
-
+            </Animated.View>
 
             <OnboardingProgress
               step={
@@ -2057,57 +2614,59 @@ export default function AccessScreen() {
               }
             />
 
-
             {step ===
             1 ? (
-              <StepInvite
-                inviteCode={
-                  inviteCode
-                }
-                verified={
-                  Boolean(
-                    verifiedCode,
-                  )
-                }
-                checkingCode={
-                  checkingCode
-                }
-                onChange={
-                  handleInviteCodeChange
-                }
-                onContinue={
-                  handleInviteContinue
-                }
-                onLogin={
-                  goToLogin
-                }
-              />
-            ) : null}
+              <View
+                style={
+                  styles.stepTransition
+                }>
 
+                <StepInvite
+                  inviteCode={
+                    inviteCode
+                  }
+                  verified={
+                    Boolean(
+                      verifiedCode,
+                    )
+                  }
+                  checkingCode={
+                    checkingCode
+                  }
+                  onChange={
+                    handleInviteCodeChange
+                  }
+                  onContinue={
+                    handleInviteContinue
+                  }
+                  onLogin={
+                    goToLogin
+                  }
+                />
+
+              </View>
+            ) : null}
 
             {step ===
             2 ? (
               <View
-                style={
-                  styles.stepContent
-                }>
-
+                style={[
+                  styles.stepTransition,
+                  styles.stepContent,
+                ]}>
 
                 <StepHero
                   title="La tua azienda"
                   description="Poche informazioni per capire quali opportunità possono essere più utili."
                 />
 
-
                 <SectionTitle
                   text="Informazioni"
                 />
 
-
                 <FieldLabel
                   text="Nome azienda"
                 />
-
 
                 <TextInput
                   value={
@@ -2124,18 +2683,15 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGap
                   }
                 />
 
-
                 <FieldLabel
                   text="Partita IVA"
                 />
-
 
                 <TextInput
                   value={
@@ -2155,18 +2711,15 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGap
                   }
                 />
 
-
                 <FieldLabel
                   text="Dove operate?"
                 />
-
 
                 <SelectionButton
                   value={
@@ -2185,24 +2738,20 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGapLarge
                   }
                 />
 
-
                 <FieldLabel
                   text="Dimensione"
                 />
-
 
                 <View
                   style={
                     styles.chipWrap
                   }>
-
 
                   {COMPANY_SIZES.map(
                     (
@@ -2228,9 +2777,7 @@ export default function AccessScreen() {
                     ),
                   )}
 
-
                 </View>
-
 
                 <View
                   style={
@@ -2238,49 +2785,29 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <FieldLabel
                   text="Settori / attività"
                 />
 
-
-                <View
-                  style={
-                    styles.chipWrap
-                  }>
-
-
-                  {SECTORS.map(
-                    (
-                      option,
-                    ) => (
-                      <ChoiceChip
-                        key={
-                          option.id
-                        }
-                        label={
-                          option.label
-                        }
-                        selected={
-                          sectors.includes(
-                            option.id,
-                          )
-                        }
-                        onPress={() =>
-                          setSectors(
-                            toggleValue(
-                              sectors,
-                              option.id,
-                            ),
-                          )
-                        }
-                      />
-                    ),
-                  )}
-
-
-                </View>
-
+                <SelectionDropdown
+                  options={
+                    SECTORS
+                  }
+                  selectedIds={
+                    sectors
+                  }
+                  placeholder="Seleziona i settori"
+                  onSelect={(
+                    optionId,
+                  ) =>
+                    setSectors(
+                      toggleValue(
+                        sectors,
+                        optionId,
+                      ),
+                    )
+                  }
+                />
 
                 <View
                   style={
@@ -2288,11 +2815,9 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <SectionTitle
                   text="Cosa vuoi ricevere"
                 />
-
 
                 <Text
                   style={
@@ -2301,41 +2826,18 @@ export default function AccessScreen() {
                   Quali opportunità vi interessano?
                 </Text>
 
-
-                <View
-                  style={
-                    styles.chipWrap
-                  }>
-
-
-                  {INTERESTS.map(
-                    (
-                      option,
-                    ) => (
-                      <ChoiceChip
-                        key={
-                          option.id
-                        }
-                        label={
-                          option.label
-                        }
-                        selected={
-                          interests.includes(
-                            option.id,
-                          )
-                        }
-                        onPress={() =>
-                          handleInterestPress(
-                            option.id,
-                          )
-                        }
-                      />
-                    ),
-                  )}
-
-
-                </View>
-
+                <SelectionDropdown
+                  options={
+                    INTERESTS
+                  }
+                  selectedIds={
+                    interests
+                  }
+                  placeholder="Scegli cosa deve cercare AIDIT"
+                  onSelect={
+                    handleInterestPress
+                  }
+                />
 
                 <Text
                   style={
@@ -2344,13 +2846,11 @@ export default function AccessScreen() {
                   Servono a dare priorità alle opportunità più interessanti.
                 </Text>
 
-
                 <View
                   style={
                     styles.fieldGapLarge
                   }
                 />
-
 
                 <Text
                   style={
@@ -2359,145 +2859,44 @@ export default function AccessScreen() {
                   Da quali territori?
                 </Text>
 
-
-                <View
-                  style={
-                    styles.territoryOptions
-                  }>
-
-
-                  <Pressable
-                    onPress={() =>
+                <SelectionDropdown
+                  options={[
+                    {
+                      id: 'operating',
+                      label: 'Dove opera l’azienda',
+                      description: 'Usa le regioni già selezionate.',
+                    },
+                    {
+                      id: 'custom',
+                      label: 'Territori specifici',
+                      description: 'Scegli manualmente le regioni dei bandi.',
+                    },
+                  ]}
+                  selectedIds={[
+                    useOperatingRegions
+                      ? 'operating'
+                      : 'custom',
+                  ]}
+                  multiple={
+                    false
+                  }
+                  onSelect={(
+                    optionId,
+                  ) => {
+                    if (
+                      optionId ===
+                      'operating'
+                    ) {
                       setUseOperatingRegions(
                         true,
-                      )
+                      );
+
+                      return;
                     }
-                    style={[
-                      styles.territoryCard,
 
-                      useOperatingRegions &&
-                        styles.territoryCardSelected,
-                    ]}>
-
-
-                    <View
-                      style={[
-                        styles.radio,
-
-                        useOperatingRegions &&
-                          styles.radioSelected,
-                      ]}>
-
-
-                      {useOperatingRegions ? (
-                        <View
-                          style={
-                            styles.radioInner
-                          }
-                        />
-                      ) : null}
-
-
-                    </View>
-
-
-                    <View
-                      style={
-                        styles.territoryContent
-                      }>
-
-
-                      <Text
-                        style={[
-                          styles.territoryTitle,
-
-                          useOperatingRegions &&
-                            styles.territoryTitleSelected,
-                        ]}>
-                        Dove opera l’azienda
-                      </Text>
-
-
-                      <Text
-                        style={
-                          styles.territorySubtitle
-                        }>
-                        Usa le regioni già selezionate.
-                      </Text>
-
-
-                    </View>
-
-
-                  </Pressable>
-
-
-                  <Pressable
-                    onPress={
-                      handleCustomTerritories
-                    }
-                    style={[
-                      styles.territoryCard,
-
-                      !useOperatingRegions &&
-                        styles.territoryCardSelected,
-                    ]}>
-
-
-                    <View
-                      style={[
-                        styles.radio,
-
-                        !useOperatingRegions &&
-                          styles.radioSelected,
-                      ]}>
-
-
-                      {!useOperatingRegions ? (
-                        <View
-                          style={
-                            styles.radioInner
-                          }
-                        />
-                      ) : null}
-
-
-                    </View>
-
-
-                    <View
-                      style={
-                        styles.territoryContent
-                      }>
-
-
-                      <Text
-                        style={[
-                          styles.territoryTitle,
-
-                          !useOperatingRegions &&
-                            styles.territoryTitleSelected,
-                        ]}>
-                        Personalizza
-                      </Text>
-
-
-                      <Text
-                        style={
-                          styles.territorySubtitle
-                        }>
-                        Scegli altre regioni.
-                      </Text>
-
-
-                    </View>
-
-
-                  </Pressable>
-
-
-                </View>
-
+                    handleCustomTerritories();
+                  }}
+                />
 
                 {!useOperatingRegions ? (
                   <View
@@ -2505,35 +2904,38 @@ export default function AccessScreen() {
                       styles.customRegionBlock
                     }>
 
+                    <FieldLabel
+                      text="Territori specifici"
+                    />
 
-                    <SelectionButton
-                      value={
-                        getRegionSummary(
-                          opportunityRegions,
-                        )
+                    <SelectionDropdown
+                      options={
+                        REGIONS
                       }
-                      selected={
-                        opportunityRegions.length >
-                        0
+                      selectedIds={
+                        opportunityRegions
                       }
-                      onPress={() =>
-                        setOpportunityRegionsModal(
-                          true,
+                      placeholder="Seleziona le regioni"
+                      onSelect={(
+                        optionId,
+                      ) =>
+                        setOpportunityRegions(
+                          toggleValue(
+                            opportunityRegions,
+                            optionId,
+                          ),
                         )
                       }
                     />
 
-
                   </View>
                 ) : null}
-
 
                 <View
                   style={
                     styles.bottomButtonSpacing
                   }
                 />
-
 
                 <PrimaryButton
                   label="Continua"
@@ -2545,29 +2947,25 @@ export default function AccessScreen() {
                   }
                 />
 
-
               </View>
             ) : null}
-
 
             {step ===
             3 ? (
               <View
-                style={
-                  styles.stepContent
-                }>
-
+                style={[
+                  styles.stepTransition,
+                  styles.stepContent,
+                ]}>
 
                 <StepHero
                   title="Ultimo passaggio"
                   description="Crea il tuo account e sei dentro."
                 />
 
-
                 <FieldLabel
                   text="Nome e cognome"
                 />
-
 
                 <TextInput
                   value={
@@ -2585,18 +2983,15 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGap
                   }
                 />
 
-
                 <FieldLabel
                   text="Email"
                 />
-
 
                 <TextInput
                   value={
@@ -2618,18 +3013,15 @@ export default function AccessScreen() {
                   }
                 />
 
-
                 <View
                   style={
                     styles.fieldGap
                   }
                 />
 
-
                 <FieldLabel
                   text="Password"
                 />
-
 
                 <PasswordInput
                   value={
@@ -2652,7 +3044,6 @@ export default function AccessScreen() {
                   newPassword
                 />
 
-
                 <Text
                   style={
                     styles.passwordHint
@@ -2660,13 +3051,11 @@ export default function AccessScreen() {
                   Almeno 8 caratteri.
                 </Text>
 
-
                 <View
                   style={
                     styles.bottomButtonSpacing
                   }
                 />
-
 
                 <PrimaryButton
                   label="Entra in AIDIT"
@@ -2678,19 +3067,16 @@ export default function AccessScreen() {
                   }
                 />
 
-
               </View>
             ) : null}
 
-
           </ScrollView>
 
+          </NativeAnimated.View>
 
         </KeyboardAvoidingView>
 
-
       </SafeAreaView>
-
 
       <RegionModal
         visible={
@@ -2710,7 +3096,6 @@ export default function AccessScreen() {
         }
       />
 
-
       <RegionModal
         visible={
           opportunityRegionsModal
@@ -2729,25 +3114,35 @@ export default function AccessScreen() {
         }
       />
 
-
     </View>
   );
 }
 
-
 function BrandHeader() {
   return (
-    <View
+    <Animated.View
+      entering={
+        FadeInDown
+          .duration(
+            420,
+          )
+          .delay(
+            50,
+          )
+          .easing(
+            Easing.out(
+              Easing.cubic,
+            ),
+          )
+      }
       style={
         styles.brand
       }>
-
 
       <View
         style={
           styles.brandTop
         }>
-
 
         <ConfindustriaLogo
           tone="aidit"
@@ -2756,16 +3151,13 @@ function BrandHeader() {
           }
         />
 
-
         <AiditAgent
           size={
             42
           }
         />
 
-
       </View>
-
 
       <Text
         style={
@@ -2774,7 +3166,6 @@ function BrandHeader() {
         AIDIT
       </Text>
 
-
       <Text
         style={
           styles.brandDescriptor
@@ -2782,18 +3173,15 @@ function BrandHeader() {
         BANDI CONFINDUSTRIA
       </Text>
 
-
-    </View>
+    </Animated.View>
   );
 }
-
 
 type StepHeroProps = {
   title: string;
 
   description: string;
 };
-
 
 function StepHero({
   title,
@@ -2805,12 +3193,24 @@ function StepHero({
         styles.stepHero
       }>
 
-
-      <View
+      <Animated.View
+        entering={
+          FadeInDown
+            .duration(
+              360,
+            )
+            .delay(
+              40,
+            )
+            .easing(
+              Easing.out(
+                Easing.cubic,
+              ),
+            )
+        }
         style={
           styles.stepAgent
         }>
-
 
         <AiditAgent
           size={
@@ -2818,30 +3218,46 @@ function StepHero({
           }
         />
 
+      </Animated.View>
 
-      </View>
-
-
-      <Text
+      <Animated.View
+        entering={
+          FadeInDown
+            .duration(
+              390,
+            )
+            .delay(
+              105,
+            )
+            .easing(
+              Easing.out(
+                Easing.cubic,
+              ),
+            )
+        }
         style={
-          styles.title
+          styles.stepHeroCopy
         }>
-        {title}
-      </Text>
 
+        <Text
+          style={
+            styles.title
+          }>
+          {title}
+        </Text>
 
-      <Text
-        style={
-          styles.subtitle
-        }>
-        {description}
-      </Text>
+        <Text
+          style={
+            styles.subtitle
+          }>
+          {description}
+        </Text>
 
+      </Animated.View>
 
     </View>
   );
 }
-
 
 type StepInviteProps = {
   inviteCode: string;
@@ -2861,7 +3277,6 @@ type StepInviteProps = {
     () => void;
 };
 
-
 function StepInvite({
   inviteCode,
   verified,
@@ -2876,17 +3291,14 @@ function StepInvite({
         styles.stepContent
       }>
 
-
       <StepHero
         title="Il tuo invito"
         description="Inserisci il codice che trovi nella mail ricevuta da Confindustria."
       />
 
-
       <FieldLabel
         text="Codice invito"
       />
-
 
       <TextInput
         value={
@@ -2909,7 +3321,6 @@ function StepInvite({
         ]}
       />
 
-
       <Text
         style={
           styles.helperTextCentered
@@ -2917,13 +3328,11 @@ function StepInvite({
         È il codice presente nella mail d’invito.
       </Text>
 
-
       <View
         style={
           styles.bottomButtonSpacing
         }
       />
-
 
       <PrimaryButton
         label={
@@ -2939,7 +3348,6 @@ function StepInvite({
         }
       />
 
-
       <Pressable
         onPress={
           onLogin
@@ -2947,7 +3355,6 @@ function StepInvite({
         style={
           styles.secondaryAction
         }>
-
 
         <Text
           style={
@@ -2963,19 +3370,15 @@ function StepInvite({
           </Text>
         </Text>
 
-
       </Pressable>
-
 
     </View>
   );
 }
 
-
 type FieldLabelProps = {
   text: string;
 };
-
 
 function FieldLabel({
   text,
@@ -2990,11 +3393,9 @@ function FieldLabel({
   );
 }
 
-
 type SectionTitleProps = {
   text: string;
 };
-
 
 function SectionTitle({
   text,
@@ -3009,7 +3410,6 @@ function SectionTitle({
   );
 }
 
-
 type SelectionButtonProps = {
   value: string;
 
@@ -3018,7 +3418,6 @@ type SelectionButtonProps = {
   onPress:
     () => void;
 };
-
 
 function SelectionButton({
   value,
@@ -3042,7 +3441,6 @@ function SelectionButton({
           styles.pressed,
       ]}>
 
-
       <Text
         style={[
           styles.selectionButtonText,
@@ -3053,7 +3451,6 @@ function SelectionButton({
         {value}
       </Text>
 
-
       <Text
         style={
           styles.selectionArrow
@@ -3061,11 +3458,9 @@ function SelectionButton({
         ›
       </Text>
 
-
     </Pressable>
   );
 }
-
 
 type PasswordInputProps = {
   value: string;
@@ -3083,7 +3478,6 @@ type PasswordInputProps = {
     boolean;
 };
 
-
 function PasswordInput({
   value,
   visible,
@@ -3096,7 +3490,6 @@ function PasswordInput({
       style={
         styles.passwordWrap
       }>
-
 
       <TextInput
         value={
@@ -3128,7 +3521,6 @@ function PasswordInput({
         }
       />
 
-
       <Pressable
         onPress={
           onToggle
@@ -3136,7 +3528,6 @@ function PasswordInput({
         style={
           styles.passwordToggle
         }>
-
 
         <Text
           style={
@@ -3147,14 +3538,11 @@ function PasswordInput({
             : 'Mostra'}
         </Text>
 
-
       </Pressable>
-
 
     </View>
   );
 }
-
 
 type PrimaryButtonProps = {
   label: string;
@@ -3164,7 +3552,6 @@ type PrimaryButtonProps = {
   onPress:
     () => void;
 };
-
 
 function PrimaryButton({
   label,
@@ -3189,7 +3576,6 @@ function PrimaryButton({
           styles.pressed,
       ]}>
 
-
       <LinearGradient
         colors={[
           AiditColors.blue,
@@ -3207,7 +3593,6 @@ function PrimaryButton({
           styles.primaryButton
         }>
 
-
         {loading ? (
           <ActivityIndicator
             size="small"
@@ -3222,14 +3607,11 @@ function PrimaryButton({
           </Text>
         )}
 
-
       </LinearGradient>
-
 
     </Pressable>
   );
 }
-
 
 const styles =
   StyleSheet.create({
@@ -3240,16 +3622,187 @@ const styles =
         '#F5F9FF',
     },
 
-
     safeArea: {
       flex: 1,
     },
-
 
     keyboard: {
       flex: 1,
     },
 
+    onboardingViewport: {
+      flex: 1,
+    },
+
+
+    completionSafeArea: {
+      flex: 1,
+
+      paddingHorizontal: 24,
+    },
+
+    completionBrand: {
+      minHeight: 58,
+
+      flexDirection: 'row',
+
+      alignItems: 'center',
+
+      justifyContent: 'center',
+
+      gap: 8,
+    },
+
+    completionBrandLogo: {
+      width: 31,
+
+      height: 31,
+    },
+
+    completionBrandText: {
+      color: AiditColors.navy,
+
+      fontSize: 10.5,
+
+      lineHeight: 14,
+
+      fontWeight: '900',
+
+      letterSpacing: 1.55,
+    },
+
+    completionForeground: {
+      flex:
+        1,
+    },
+
+    completionMain: {
+      flex: 1,
+
+      alignItems: 'center',
+
+      justifyContent: 'center',
+
+      paddingBottom: 22,
+    },
+
+    completionAgent: {
+      width: 118,
+
+      height: 118,
+
+      alignItems: 'center',
+
+      justifyContent: 'center',
+
+      marginBottom: 17,
+    },
+
+    completionCopy: {
+      width: '100%',
+
+      maxWidth: 360,
+
+      alignItems: 'center',
+    },
+
+    completionKicker: {
+      color: AiditColors.blue,
+
+      fontSize: 8.2,
+
+      lineHeight: 11,
+
+      fontWeight: '900',
+
+      letterSpacing: 1.05,
+
+      textAlign: 'center',
+    },
+
+    completionTitle: {
+      marginTop: 10,
+
+      color: AiditColors.navy,
+
+      fontSize: 31,
+
+      lineHeight: 36,
+
+      fontWeight: '900',
+
+      letterSpacing: -0.9,
+
+      textAlign: 'center',
+    },
+
+    completionSubtitle: {
+      maxWidth: 310,
+
+      marginTop: 8,
+
+      color: AiditColors.muted,
+
+      fontSize: 14,
+
+      lineHeight: 20,
+
+      fontWeight: '500',
+
+      textAlign: 'center',
+    },
+
+    completionBottom: {
+      width: '100%',
+
+      paddingBottom: 18,
+    },
+
+    completionButtonOuter: {
+      width: '100%',
+
+      overflow: 'hidden',
+
+      borderRadius: 18,
+
+      shadowColor: AiditColors.blue,
+
+      shadowOffset: {
+        width: 0,
+
+        height: 8,
+      },
+
+      shadowOpacity: 0.16,
+
+      shadowRadius: 18,
+
+      elevation: 5,
+    },
+
+    completionButtonDisabled: {
+      opacity: 0.78,
+    },
+
+    completionButton: {
+      height: 56,
+
+      alignItems: 'center',
+
+      justifyContent: 'center',
+
+      borderRadius: 18,
+    },
+
+    completionButtonText: {
+      color: '#FFFFFF',
+
+      fontSize: 16,
+
+      lineHeight: 20,
+
+      fontWeight: '800',
+    },
 
     onboardingScroll: {
       flexGrow: 1,
@@ -3258,7 +3811,6 @@ const styles =
 
       paddingBottom: 42,
     },
-
 
     loginScroll: {
       flexGrow: 1,
@@ -3273,7 +3825,6 @@ const styles =
         'center',
     },
 
-
     topBar: {
       height: 64,
 
@@ -3284,7 +3835,6 @@ const styles =
       justifyContent:
         'space-between',
     },
-
 
     backButton: {
       width: 42,
@@ -3297,7 +3847,6 @@ const styles =
         'center',
     },
 
-
     backText: {
       color:
         AiditColors.navy,
@@ -3309,13 +3858,11 @@ const styles =
       fontWeight: '300',
     },
 
-
     backPlaceholder: {
       width: 42,
 
       height: 42,
     },
-
 
     smallBrand: {
       flexDirection: 'row',
@@ -3325,13 +3872,11 @@ const styles =
       gap: 7,
     },
 
-
     smallLogo: {
       width: 28,
 
       height: 28,
     },
-
 
     smallBrandText: {
       color:
@@ -3344,7 +3889,6 @@ const styles =
       letterSpacing: 1,
     },
 
-
     progressRoot: {
       flexDirection: 'row',
 
@@ -3355,7 +3899,6 @@ const styles =
       paddingHorizontal: 10,
     },
 
-
     progressItem: {
       flex: 1,
 
@@ -3363,7 +3906,6 @@ const styles =
 
       position: 'relative',
     },
-
 
     progressLine: {
       position: 'absolute',
@@ -3380,12 +3922,10 @@ const styles =
       top: 14,
     },
 
-
     progressLineActive: {
       backgroundColor:
         AiditColors.blue,
     },
-
 
     progressDot: {
       width: 30,
@@ -3410,7 +3950,6 @@ const styles =
       zIndex: 2,
     },
 
-
     progressDotActive: {
       backgroundColor:
         AiditColors.blue,
@@ -3418,7 +3957,6 @@ const styles =
       borderColor:
         AiditColors.blue,
     },
-
 
     progressNumber: {
       color:
@@ -3429,12 +3967,10 @@ const styles =
       fontWeight: '800',
     },
 
-
     progressNumberActive: {
       color:
         '#FFFFFF',
     },
-
 
     progressLabel: {
       marginTop: 7,
@@ -3447,7 +3983,6 @@ const styles =
       fontWeight: '600',
     },
 
-
     progressLabelActive: {
       color:
         AiditColors.navy,
@@ -3455,6 +3990,9 @@ const styles =
       fontWeight: '800',
     },
 
+    stepTransition: {
+      width: '100%',
+    },
 
     stepContent: {
       width: '100%',
@@ -3464,7 +4002,6 @@ const styles =
       alignSelf: 'center',
     },
 
-
     stepHero: {
       alignItems: 'center',
 
@@ -3473,6 +4010,9 @@ const styles =
       paddingHorizontal: 8,
     },
 
+    stepHeroCopy: {
+      alignItems: 'center',
+    },
 
     stepAgent: {
       width: 76,
@@ -3506,7 +4046,6 @@ const styles =
       elevation: 4,
     },
 
-
     title: {
       color:
         AiditColors.navy,
@@ -3522,7 +4061,6 @@ const styles =
       letterSpacing: -0.35,
     },
 
-
     subtitle: {
       maxWidth: 350,
 
@@ -3537,7 +4075,6 @@ const styles =
 
       textAlign: 'center',
     },
-
 
     sectionTitle: {
       color:
@@ -3556,7 +4093,6 @@ const styles =
       marginBottom: 15,
     },
 
-
     fieldLabel: {
       color:
         AiditColors.text,
@@ -3569,7 +4105,6 @@ const styles =
 
       marginBottom: 7,
     },
-
 
     input: {
       height: 54,
@@ -3591,7 +4126,6 @@ const styles =
 
       fontSize: 15,
     },
-
 
     codeInput: {
       height: 58,
@@ -3620,27 +4154,22 @@ const styles =
       textAlign: 'center',
     },
 
-
     codeInputVerified: {
       borderColor:
         '#42B986',
     },
 
-
     fieldGap: {
       height: 16,
     },
-
 
     fieldGapLarge: {
       height: 24,
     },
 
-
     formSpacing: {
       height: 26,
     },
-
 
     questionTitle: {
       color:
@@ -3655,7 +4184,6 @@ const styles =
       marginBottom: 12,
     },
 
-
     chipWrap: {
       flexDirection: 'row',
 
@@ -3663,7 +4191,6 @@ const styles =
 
       gap: 8,
     },
-
 
     chip: {
       minHeight: 40,
@@ -3687,7 +4214,6 @@ const styles =
         'rgba(255,255,255,0.78)',
     },
 
-
     chipSelected: {
       borderColor:
         'rgba(13,99,243,0.28)',
@@ -3695,7 +4221,6 @@ const styles =
       backgroundColor:
         'rgba(13,99,243,0.09)',
     },
-
 
     chipCheck: {
       color:
@@ -3708,7 +4233,6 @@ const styles =
       marginRight: 5,
     },
 
-
     chipText: {
       color:
         AiditColors.text,
@@ -3720,14 +4244,12 @@ const styles =
       fontWeight: '600',
     },
 
-
     chipTextSelected: {
       color:
         AiditColors.blue,
 
       fontWeight: '800',
     },
-
 
     selectionButton: {
       minHeight: 54,
@@ -3752,12 +4274,10 @@ const styles =
         'space-between',
     },
 
-
     selectionButtonSelected: {
       borderColor:
         'rgba(13,99,243,0.2)',
     },
-
 
     selectionButtonText: {
       color:
@@ -3768,12 +4288,10 @@ const styles =
       fontWeight: '600',
     },
 
-
     selectionButtonTextSelected: {
       color:
         AiditColors.text,
     },
-
 
     selectionArrow: {
       color:
@@ -3784,7 +4302,6 @@ const styles =
       fontWeight: '500',
     },
 
-
     sectionDivider: {
       height: 1,
 
@@ -3793,7 +4310,6 @@ const styles =
 
       marginVertical: 30,
     },
-
 
     helperText: {
       marginTop: 10,
@@ -3805,7 +4321,6 @@ const styles =
 
       lineHeight: 17,
     },
-
 
     helperTextCentered: {
       marginTop: 11,
@@ -3820,11 +4335,9 @@ const styles =
       textAlign: 'center',
     },
 
-
     territoryOptions: {
       gap: 9,
     },
-
 
     territoryCard: {
       minHeight: 68,
@@ -3848,7 +4361,6 @@ const styles =
       paddingVertical: 12,
     },
 
-
     territoryCardSelected: {
       borderColor:
         'rgba(13,99,243,0.26)',
@@ -3856,7 +4368,6 @@ const styles =
       backgroundColor:
         'rgba(13,99,243,0.07)',
     },
-
 
     radio: {
       width: 22,
@@ -3877,12 +4388,10 @@ const styles =
       marginRight: 12,
     },
 
-
     radioSelected: {
       borderColor:
         AiditColors.blue,
     },
-
 
     radioInner: {
       width: 10,
@@ -3895,11 +4404,9 @@ const styles =
         AiditColors.blue,
     },
 
-
     territoryContent: {
       flex: 1,
     },
-
 
     territoryTitle: {
       color:
@@ -3910,12 +4417,10 @@ const styles =
       fontWeight: '700',
     },
 
-
     territoryTitleSelected: {
       color:
         AiditColors.blue,
     },
-
 
     territorySubtitle: {
       marginTop: 3,
@@ -3928,16 +4433,13 @@ const styles =
       lineHeight: 15,
     },
 
-
     customRegionBlock: {
       marginTop: 10,
     },
 
-
     bottomButtonSpacing: {
       height: 28,
     },
-
 
     primaryButtonOuter: {
       overflow: 'hidden',
@@ -3960,7 +4462,6 @@ const styles =
       elevation: 4,
     },
 
-
     primaryButton: {
       height: 56,
 
@@ -3970,7 +4471,6 @@ const styles =
 
       justifyContent: 'center',
     },
-
 
     primaryButtonText: {
       color:
@@ -3982,7 +4482,6 @@ const styles =
 
       fontWeight: '800',
     },
-
 
     passwordWrap: {
       height: 54,
@@ -4002,7 +4501,6 @@ const styles =
       alignItems: 'center',
     },
 
-
     passwordInput: {
       flex: 1,
 
@@ -4018,7 +4516,6 @@ const styles =
       fontSize: 15,
     },
 
-
     passwordToggle: {
       height: '100%',
 
@@ -4026,7 +4523,6 @@ const styles =
 
       paddingHorizontal: 14,
     },
-
 
     passwordToggleText: {
       color:
@@ -4036,7 +4532,6 @@ const styles =
 
       fontWeight: '800',
     },
-
 
     passwordHint: {
       marginTop: 7,
@@ -4051,7 +4546,6 @@ const styles =
       lineHeight: 14,
     },
 
-
     secondaryAction: {
       alignSelf: 'center',
 
@@ -4059,7 +4553,6 @@ const styles =
 
       padding: 6,
     },
-
 
     secondaryActionText: {
       color:
@@ -4072,7 +4565,6 @@ const styles =
       fontWeight: '500',
     },
 
-
     secondaryActionLink: {
       color:
         AiditColors.blue,
@@ -4080,13 +4572,11 @@ const styles =
       fontWeight: '800',
     },
 
-
     brand: {
       alignItems: 'center',
 
       marginBottom: 25,
     },
-
 
     brandTop: {
       flexDirection: 'row',
@@ -4098,13 +4588,11 @@ const styles =
       marginBottom: 10,
     },
 
-
     brandLogo: {
       width: 48,
 
       height: 48,
     },
-
 
     brandName: {
       color:
@@ -4116,7 +4604,6 @@ const styles =
 
       letterSpacing: 1.2,
     },
-
 
     brandDescriptor: {
       marginTop: 4,
@@ -4130,7 +4617,6 @@ const styles =
 
       letterSpacing: 1.5,
     },
-
 
     loginCard: {
       width: '100%',
@@ -4152,7 +4638,6 @@ const styles =
         'rgba(13,99,243,0.08)',
     },
 
-
     forgotButton: {
       alignSelf: 'flex-end',
 
@@ -4163,7 +4648,6 @@ const styles =
       paddingVertical: 4,
     },
 
-
     forgotText: {
       color:
         AiditColors.blue,
@@ -4173,14 +4657,12 @@ const styles =
       fontWeight: '700',
     },
 
-
     modalRoot: {
       flex: 1,
 
       backgroundColor:
         '#F8FAFD',
     },
-
 
     modalHeader: {
       minHeight: 74,
@@ -4202,7 +4684,6 @@ const styles =
         '#E8EDF4',
     },
 
-
     modalTitle: {
       color:
         AiditColors.navy,
@@ -4214,7 +4695,6 @@ const styles =
       fontWeight: '800',
     },
 
-
     modalSubtitle: {
       marginTop: 2,
 
@@ -4223,7 +4703,6 @@ const styles =
 
       fontSize: 11,
     },
-
 
     modalDone: {
       color:
@@ -4234,7 +4713,6 @@ const styles =
       fontWeight: '800',
     },
 
-
     modalList: {
       paddingHorizontal: 18,
 
@@ -4242,7 +4720,6 @@ const styles =
 
       paddingBottom: 30,
     },
-
 
     regionRow: {
       minHeight: 54,
@@ -4260,7 +4737,6 @@ const styles =
         '#EDF1F6',
     },
 
-
     regionLabel: {
       color:
         AiditColors.text,
@@ -4269,7 +4745,6 @@ const styles =
 
       fontWeight: '600',
     },
-
 
     regionCheck: {
       width: 24,
@@ -4288,7 +4763,6 @@ const styles =
       justifyContent: 'center',
     },
 
-
     regionCheckSelected: {
       borderColor:
         AiditColors.blue,
@@ -4296,7 +4770,6 @@ const styles =
       backgroundColor:
         AiditColors.blue,
     },
-
 
     regionCheckText: {
       color:
@@ -4307,7 +4780,6 @@ const styles =
       fontWeight: '900',
     },
 
-
     orphanContainer: {
       flex: 1,
 
@@ -4317,7 +4789,6 @@ const styles =
 
       paddingHorizontal: 30,
     },
-
 
     orphanTitle: {
       marginTop: 20,
@@ -4331,7 +4802,6 @@ const styles =
 
       textAlign: 'center',
     },
-
 
     orphanText: {
       marginTop: 8,
@@ -4347,7 +4817,6 @@ const styles =
 
       textAlign: 'center',
     },
-
 
     orphanButton: {
       height: 48,
@@ -4366,7 +4835,6 @@ const styles =
       justifyContent: 'center',
     },
 
-
     orphanButtonText: {
       color:
         '#FFFFFF',
@@ -4376,8 +4844,13 @@ const styles =
       fontWeight: '800',
     },
 
-
     pressed: {
-      opacity: 0.72,
+      opacity: 0.78,
+
+      transform: [
+        {
+          scale: 0.985,
+        },
+      ],
     },
   });

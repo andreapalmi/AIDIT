@@ -585,7 +585,22 @@ export function NotificationsPanel({
                           styles.notificationPressed,
                       ]}
 
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        notification.action
+                          ? `${notification.title}. Apri bando`
+                          : notification.title
+                      }
                       onPress={() => {
+                        if (notification.action) {
+                          onAction(
+                            notification.id,
+                            notification.action.destination,
+                          );
+
+                          return;
+                        }
+
                         onMarkRead(
                           notification.id,
                         );
@@ -718,57 +733,23 @@ export function NotificationsPanel({
 
                       </View>
 
-                      {notification.action && (
-                        <Pressable
-                          style={({
-                            pressed,
-                          }) => [
-                            styles.actionButton,
-
-                            pressed &&
-                              styles.actionButtonPressed,
-                          ]}
-
-                          onPress={() => {
-                            onAction(
-                              notification.id,
-
-                              notification.action!
-                                .destination,
-                            );
-                          }}>
-
-                          <Text
-                            style={
-                              styles.actionText
-                            }>
-                            {
-                              notification.action
-                                .label
-                            }
+                      {notification.action ? (
+                        <View style={styles.actionButton}>
+                          <Text style={styles.actionText}>
+                            Apri bando
                           </Text>
 
                           <SymbolView
                             name={{
-                              ios:
-                                'arrow.right',
-
-                              android:
-                                'arrow_forward',
-
-                              web:
-                                'arrow_forward',
+                              ios: 'arrow.right',
+                              android: 'arrow_forward',
+                              web: 'arrow_forward',
                             }}
-
-                            tintColor={
-                              AiditColors.blue
-                            }
-
+                            tintColor={AiditColors.blue}
                             size={13}
                           />
-
-                        </Pressable>
-                      )}
+                        </View>
+                      ) : null}
 
                     </Pressable>
                   ),

@@ -1,6 +1,11 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
+import Animated, {
+    Easing,
+    FadeInDown,
+} from 'react-native-reanimated';
+
 import {
     Pressable,
     StyleSheet,
@@ -8,72 +13,62 @@ import {
     View,
 } from 'react-native';
 
-import {
-    useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AiditColors } from '@/constants/aidit-theme';
 import {
-    AiditColors,
-} from '@/constants/aidit-theme';
+    useAiditIntroFinished,
+    useBandiReviewImmersive,
+} from '@/lib/aidit-ui-state';
+
 
 export type AiditNavItem =
   | 'how'
+  | 'invite'
   | 'bandi'
-  | 'invite';
+  | 'profile';
+
 
 type Props = {
-  current:
-    AiditNavItem;
+  current: AiditNavItem;
 };
+
 
 export function AiditBottomNav({
   current,
 }: Props) {
-  const router =
-    useRouter();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const bandiReviewImmersive = useBandiReviewImmersive();
+  const introFinished = useAiditIntroFinished();
 
-  const insets =
-    useSafeAreaInsets();
+  if (bandiReviewImmersive || !introFinished) {
+    return null;
+  }
 
   function goTo(
-    destination:
-      AiditNavItem,
+    destination: 'invite' | 'bandi' | 'profile',
   ) {
-    if (
-      destination ===
-      current
-    ) {
+    if (destination === current) {
       return;
     }
 
-    if (
-      destination ===
-      'how'
-    ) {
+    if (destination === 'invite') {
       router.replace({
-        pathname:
-          '/how-it-works',
-
+        pathname: '/invite',
         params: {
-          from:
-            current,
+          from: current,
         },
       });
 
       return;
     }
 
-    if (
-      destination ===
-      'invite'
-    ) {
+    if (destination === 'profile') {
       router.replace({
-        pathname:
-          '/invite',
-
+        pathname: '/profile',
         params: {
-          from:
-            current,
+          from: current,
         },
       });
 
@@ -81,72 +76,60 @@ export function AiditBottomNav({
     }
 
     router.replace({
-      pathname:
-        '/',
-
+      pathname: '/',
       params: {
-        from:
-          current,
+        from: current,
       },
     });
   }
 
+  const inviteActive = current === 'invite';
+  const bandiActive = current === 'bandi';
+  const profileActive = current === 'profile';
+
   return (
-    <View
+    <Animated.View
+      entering={
+        FadeInDown
+          .duration(440)
+          .delay(520)
+          .easing(
+            Easing.bezier(
+              0.22,
+              1,
+              0.36,
+              1,
+            ),
+          )
+      }
       pointerEvents="box-none"
       style={[
         styles.wrapper,
-
         {
-          bottom:
-            Math.max(
-              insets.bottom - 8,
-              7,
-            ),
+          bottom: Math.max(insets.bottom - 8, 7),
         },
       ]}>
-
-      <View
-        style={
-          styles.nav
-        }>
-
+      <View style={styles.nav}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Come funziona"
-          style={({
-            pressed,
-          }) => [
+          accessibilityLabel="Invita un collega"
+          onPress={() => {
+            goTo('invite');
+          }}
+          style={({ pressed }) => [
             styles.item,
             styles.sideItem,
-
-            current ===
-              'how' &&
-              styles.activeItem,
-
-            pressed &&
-              styles.pressed,
-          ]}
-          onPress={() => {
-            goTo(
-              'how',
-            );
-          }}>
-
+            inviteActive && styles.activeItem,
+            pressed && styles.pressed,
+          ]}>
           <SymbolView
             name={{
-              ios:
-                'questionmark.circle',
-
-              android:
-                'help',
-
-              web:
-                'help',
+              ios: 'person.badge.plus',
+              android: 'person_add',
+              web: 'person_add',
             }}
             tintColor={
-              current ===
-              'how'
+              inviteActive
                 ? AiditColors.blue
                 : '#FFFFFF'
             }
@@ -154,58 +137,38 @@ export function AiditBottomNav({
           />
 
           <Text
-            numberOfLines={1}
+            numberOfLines={2}
             style={[
               styles.sideLabel,
-
-              current ===
-                'how' &&
-                styles.activeText,
+              inviteActive && styles.activeLabel,
             ]}>
-            Come funziona
+            Invita collega
           </Text>
-
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Bandi"
-          style={({
-            pressed,
-          }) => [
+          onPress={() => {
+            goTo('bandi');
+          }}
+          style={({ pressed }) => [
             styles.item,
             styles.bandiItem,
-
-            current ===
-              'bandi' &&
-              styles.activeItem,
-
-            pressed &&
-              styles.pressed,
-          ]}
-          onPress={() => {
-            goTo(
-              'bandi',
-            );
-          }}>
-
+            !bandiActive && styles.bandiInactive,
+            bandiActive && styles.activeItem,
+            pressed && styles.pressed,
+          ]}>
           <SymbolView
             name={{
-              ios:
-                current ===
-                'bandi'
-                  ? 'bookmark.fill'
-                  : 'bookmark',
-
-              android:
-                'bookmark',
-
-              web:
-                'bookmark',
+              ios: bandiActive
+                ? 'bookmark.fill'
+                : 'bookmark',
+              android: 'bookmark',
+              web: 'bookmark',
             }}
             tintColor={
-              current ===
-              'bandi'
+              bandiActive
                 ? AiditColors.blue
                 : '#FFFFFF'
             }
@@ -215,261 +178,145 @@ export function AiditBottomNav({
           <Text
             style={[
               styles.bandiLabel,
-
-              current ===
-                'bandi' &&
-                styles.activeText,
+              bandiActive && styles.activeLabel,
             ]}>
             Bandi
           </Text>
-
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Invita utente"
-          style={({
-            pressed,
-          }) => [
+          accessibilityLabel="Profilo"
+          onPress={() => {
+            goTo('profile');
+          }}
+          style={({ pressed }) => [
             styles.item,
             styles.sideItem,
-
-            current ===
-              'invite' &&
-              styles.activeItem,
-
-            pressed &&
-              styles.pressed,
-          ]}
-          onPress={() => {
-            goTo(
-              'invite',
-            );
-          }}>
-
+            profileActive && styles.activeItem,
+            pressed && styles.pressed,
+          ]}>
           <SymbolView
             name={{
-              ios:
-                'person.badge.plus',
-
-              android:
-                'person_add',
-
-              web:
-                'person_add',
+              ios: profileActive
+                ? 'person.crop.circle.fill'
+                : 'person.crop.circle',
+              android: 'person',
+              web: 'person',
             }}
             tintColor={
-              current ===
-              'invite'
+              profileActive
                 ? AiditColors.blue
                 : '#FFFFFF'
             }
-            size={18}
+            size={19}
           />
 
           <Text
-            numberOfLines={1}
             style={[
               styles.sideLabel,
-
-              current ===
-                'invite' &&
-                styles.activeText,
+              profileActive && styles.activeLabel,
             ]}>
-            Invita utente
+            Profilo
           </Text>
-
         </Pressable>
-
       </View>
-
-    </View>
+    </Animated.View>
   );
 }
 
-const styles =
-  StyleSheet.create({
-    wrapper: {
-      position:
-        'absolute',
 
-      left:
-        22,
+const styles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    left: 22,
+    right: 22,
+    zIndex: 100,
+    elevation: 100,
+  },
 
-      right:
-        22,
-
-      zIndex:
-        100,
-
-      elevation:
-        100,
+  nav: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 3,
+    padding: 4,
+    borderRadius: 20,
+    backgroundColor: '#071B37',
+    borderWidth: 1,
+    borderColor: 'rgba(137,190,255,0.16)',
+    shadowColor: '#071B37',
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    shadowOffset: {
+      width: 0,
+      height: 7,
     },
+    elevation: 8,
+  },
 
-    nav: {
-      height:
-        64,
+  item: {
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
 
-      flexDirection:
-        'row',
+  sideItem: {
+    flex: 1,
+  },
 
-      alignItems:
-        'stretch',
+  bandiItem: {
+    flex: 1.35,
+  },
 
-      padding:
-        4,
+  bandiInactive: {
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderColor: 'rgba(255,255,255,0.04)',
+  },
 
-      borderRadius:
-        20,
+  activeItem: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(13,99,243,0.10)',
+    shadowColor: '#1B4375',
+    shadowOpacity: 0.08,
+    shadowRadius: 7,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    elevation: 2,
+  },
 
-      backgroundColor:
-        '#071B37',
+  sideLabel: {
+    maxWidth: 74,
+    color: '#FFFFFF',
+    fontSize: 8.5,
+    lineHeight: 10,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
 
-      borderWidth:
-        1,
+  bandiLabel: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '900',
+  },
 
-      borderColor:
-        'rgba(137,190,255,0.16)',
+  activeLabel: {
+    color: AiditColors.blue,
+  },
 
-      shadowColor:
-        '#071B37',
-
-      shadowOpacity:
-        0.20,
-
-      shadowRadius:
-        16,
-
-      shadowOffset: {
-        width:
-          0,
-
-        height:
-          7,
+  pressed: {
+    opacity: 0.72,
+    transform: [
+      {
+        scale: 0.985,
       },
-
-      elevation:
-        8,
-    },
-
-    item: {
-      minWidth:
-        0,
-
-      flexDirection:
-        'column',
-
-      alignItems:
-        'center',
-
-      justifyContent:
-        'center',
-
-      gap:
-        2,
-
-      borderRadius:
-        16,
-
-      borderWidth:
-        1,
-
-      borderColor:
-        'transparent',
-
-      backgroundColor:
-        'transparent',
-    },
-
-    sideItem: {
-      flex:
-        0.78,
-    },
-
-    bandiItem: {
-      flex:
-        1.5,
-    },
-
-    activeItem: {
-      backgroundColor:
-        '#FFFFFF',
-
-      borderColor:
-        'rgba(13,99,243,0.08)',
-
-      shadowColor:
-        '#23466F',
-
-      shadowOpacity:
-        0.07,
-
-      shadowRadius:
-        7,
-
-      shadowOffset: {
-        width:
-          0,
-
-        height:
-          2,
-      },
-
-      elevation:
-        2,
-    },
-
-    sideLabel: {
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        8,
-
-      lineHeight:
-        10,
-
-      fontWeight:
-        '700',
-
-      textAlign:
-        'center',
-    },
-
-    bandiLabel: {
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        10,
-
-      lineHeight:
-        12,
-
-      fontWeight:
-        '800',
-
-      textAlign:
-        'center',
-    },
-
-    activeText: {
-      color:
-        AiditColors.blue,
-
-      fontWeight:
-        '900',
-    },
-
-    pressed: {
-      opacity:
-        0.68,
-
-      transform: [
-        {
-          scale:
-            0.975,
-        },
-      ],
-    },
-  });
+    ],
+  },
+});

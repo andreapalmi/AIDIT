@@ -1,5 +1,6 @@
 import {
     Pressable,
+    ScrollView,
     StyleSheet,
     Text,
     View,
@@ -17,6 +18,12 @@ import {
     SafeAreaView,
 } from 'react-native-safe-area-context';
 
+import Animated, {
+    Easing,
+    FadeIn,
+    FadeInDown,
+} from 'react-native-reanimated';
+
 import {
     AiditAgent,
 } from '@/components/aidit/AiditAgent';
@@ -29,560 +36,738 @@ import {
     AiditColors,
 } from '@/constants/aidit-theme';
 
+import {
+    useAiditIntroFinished,
+} from '@/lib/aidit-ui-state';
 
 export default function WelcomeScreen() {
-  const router =
-    useRouter();
+    const router =
+        useRouter();
 
+    const introFinished =
+        useAiditIntroFinished();
 
-  function handleContinue() {
-    router.push({
-      pathname:
-        '/access',
+    function handleContinue() {
+        router.push({
+            pathname:
+                '/access',
 
-      params: {
-        mode:
-          'register',
-      },
-    });
-  }
+            params: {
+                mode:
+                    'register',
+            },
+        });
+    }
 
+    function handleLogin() {
+        router.push({
+            pathname:
+                '/access',
 
-  function handleLogin() {
-    router.push({
-      pathname:
-        '/access',
+            params: {
+                mode:
+                    'login',
+            },
+        });
+    }
 
-      params: {
-        mode:
-          'login',
-      },
-    });
-  }
-
-
-  return (
-    <View
-      style={
-        styles.root
-      }>
-
-
-      <LinearGradient
-        colors={[
-          '#FFFFFF',
-          '#F5F9FF',
-          '#EDF4FD',
-        ]}
-        locations={[
-          0,
-          0.55,
-          1,
-        ]}
-        style={
-          StyleSheet.absoluteFill
-        }
-      />
-
-
-      <SafeAreaView
-        style={
-          styles.safeArea
-        }>
-
-
+    return (
         <View
-          style={
-            styles.header
-          }>
-
-
-          <ConfindustriaLogo
-            tone="aidit"
             style={
-              styles.logo
+                styles.root
             }
-          />
-
-
-          <Text
-            style={
-              styles.aiditText
-            }>
-            AIDIT
-          </Text>
-
-
-        </View>
-
-
-        <View
-          style={
-            styles.content
-          }>
-
-
-          <View
-            style={
-              styles.agentArea
-            }>
-
-
-            <View
-              style={
-                styles.glowLarge
-              }
-            />
-
-
-            <View
-              style={
-                styles.glowSmall
-              }
-            />
-
-
-            <View
-              style={
-                styles.agentContainer
-              }>
-
-
-              <AiditAgent
-                size={
-                  88
-                }
-              />
-
-
-            </View>
-
-
-          </View>
-
-
-          <Text
-            style={
-              styles.title
-            }>
-            Prepariamo AIDIT per te
-          </Text>
-
-
-          <Text
-            style={
-              styles.description
-            }>
-            Ti chiediamo solo poche informazioni sulla tua azienda, così AIDIT può mostrarti le opportunità più adatte.
-          </Text>
-
-
-        </View>
-
-
-        <View
-          style={
-            styles.bottom
-          }>
-
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={
-              handleContinue
-            }
-            style={({
-              pressed,
-            }) => [
-              styles.continueWrap,
-
-              pressed &&
-                styles.pressed,
-            ]}>
-
-
+        >
             <LinearGradient
-              colors={[
-                AiditColors.blue,
-                AiditColors.blue2,
-              ]}
-              start={{
-                x: 0,
-                y: 0,
-              }}
-              end={{
-                x: 1,
-                y: 1,
-              }}
-              style={
-                styles.continueButton
-              }>
-
-
-              <Text
+                colors={[
+                    '#FFFFFF',
+                    '#F7FAFF',
+                    '#EEF5FE',
+                ]}
+                locations={[
+                    0,
+                    0.48,
+                    1,
+                ]}
                 style={
-                  styles.continueText
-                }>
-                Continua
-              </Text>
+                    StyleSheet.absoluteFill
+                }
+            />
 
-
-            </LinearGradient>
-
-
-          </Pressable>
-
-
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={
-              10
-            }
-            onPress={
-              handleLogin
-            }
-            style={
-              styles.loginButton
-            }>
-
-
-            <Text
-              style={
-                styles.loginText
-              }>
-              Hai già un account?{' '}
-
-              <Text
+            <SafeAreaView
                 style={
-                  styles.loginLink
-                }>
-                Accedi
-              </Text>
-            </Text>
+                    styles.safeArea
+                }
+                edges={[
+                    'top',
+                    'bottom',
+                ]}
+            >
+                {introFinished ? (
+                    <ScrollView
+                        showsVerticalScrollIndicator={
+                            false
+                        }
+                        bounces={
+                            false
+                        }
+                        contentContainerStyle={
+                            styles.scrollContent
+                        }
+                    >
+                        <Animated.View
+                            entering={
+                                FadeInDown
+                                    .duration(
+                                        430,
+                                    )
+                                    .delay(
+                                        40,
+                                    )
+                                    .easing(
+                                        Easing.out(
+                                            Easing.cubic,
+                                        ),
+                                    )
+                            }
+                            style={
+                                styles.brand
+                            }
+                        >
+                            <ConfindustriaLogo
+                                tone="aidit"
+                                style={
+                                    styles.brandLogo
+                                }
+                            />
 
+                            <Text
+                                style={
+                                    styles.brandText
+                                }
+                            >
+                                CONFINDUSTRIA
+                            </Text>
+                        </Animated.View>
 
-          </Pressable>
+                        <View
+                            style={
+                                styles.main
+                            }
+                        >
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            470,
+                                        )
+                                        .delay(
+                                            150,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                                style={
+                                    styles.agentArea
+                                }
+                            >
+                                <AiditAgent
+                                    size={
+                                        84
+                                    }
+                                />
+                            </Animated.View>
 
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            460,
+                                        )
+                                        .delay(
+                                            285,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                                style={
+                                    styles.hero
+                                }
+                            >
+                                <Text
+                                    style={
+                                        styles.title
+                                    }
+                                >
+                                    Benvenuto in{'\n'}AIDIT
+                                </Text>
+                            </Animated.View>
 
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            480,
+                                        )
+                                        .delay(
+                                            430,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                                style={
+                                    styles.productCopy
+                                }
+                            >
+                                <Text
+                                    style={
+                                        styles.productText
+                                    }
+                                >
+                                    Monitora automaticamente i bandi Confindustria e ti avvisa quando trova quelli più adatti alla tua azienda.
+                                </Text>
+                            </Animated.View>
+
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            500,
+                                        )
+                                        .delay(
+                                            590,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                                style={
+                                    styles.promiseBlock
+                                }
+                            >
+                                <View
+                                    style={
+                                        styles.accentLine
+                                    }
+                                />
+
+                                <Text
+                                    style={
+                                        styles.promiseLineDark
+                                    }
+                                >
+                                    Configura una volta.
+                                </Text>
+
+                                <Text
+                                    style={
+                                        styles.promiseLineBlue
+                                    }
+                                >
+                                    Poi ci pensa AIDIT.
+                                </Text>
+                            </Animated.View>
+                        </View>
+
+                        <View
+                            style={
+                                styles.bottom
+                            }
+                        >
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            500,
+                                        )
+                                        .delay(
+                                            760,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                                style={
+                                    styles.continueAnimation
+                                }
+                            >
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={
+                                        handleContinue
+                                    }
+                                    style={({
+                                        pressed,
+                                    }) => [
+                                        styles.continueWrap,
+
+                                        pressed &&
+                                            styles.continuePressed,
+                                    ]}
+                                >
+                                    <LinearGradient
+                                        colors={[
+                                            AiditColors.blue,
+                                            AiditColors.blue2,
+                                        ]}
+                                        start={{
+                                            x: 0,
+                                            y: 0,
+                                        }}
+                                        end={{
+                                            x: 1,
+                                            y: 1,
+                                        }}
+                                        style={
+                                            styles.continueButton
+                                        }
+                                    >
+                                        <Text
+                                            style={
+                                                styles.continueText
+                                            }
+                                        >
+                                            Inizia configurazione
+                                        </Text>
+                                    </LinearGradient>
+                                </Pressable>
+                            </Animated.View>
+
+                            <Animated.View
+                                entering={
+                                    FadeIn
+                                        .duration(
+                                            400,
+                                        )
+                                        .delay(
+                                            900,
+                                        )
+                                }
+                            >
+                                <Pressable
+                                    accessibilityRole="button"
+                                    hitSlop={
+                                        10
+                                    }
+                                    onPress={
+                                        handleLogin
+                                    }
+                                    style={
+                                        styles.loginButton
+                                    }
+                                >
+                                    <Text
+                                        style={
+                                            styles.loginText
+                                        }
+                                    >
+                                        Hai già un account?{' '}
+
+                                        <Text
+                                            style={
+                                                styles.loginLink
+                                            }
+                                        >
+                                            Accedi
+                                        </Text>
+                                    </Text>
+                                </Pressable>
+                            </Animated.View>
+                        </View>
+                    </ScrollView>
+                ) : (
+                    <View
+                        style={
+                            styles.preIntroPlaceholder
+                        }
+                    />
+                )}
+            </SafeAreaView>
         </View>
-
-
-      </SafeAreaView>
-
-
-    </View>
-  );
+    );
 }
 
-
 const styles =
-  StyleSheet.create({
-    root: {
-      flex: 1,
+    StyleSheet.create({
+        root: {
+            flex:
+                1,
 
-      backgroundColor:
-        '#F5F9FF',
-    },
+            backgroundColor:
+                '#F3F8FF',
+        },
 
+        safeArea: {
+            flex:
+                1,
+        },
 
-    safeArea: {
-      flex: 1,
+        preIntroPlaceholder: {
+            flex:
+                1,
+        },
 
-      paddingHorizontal:
-        24,
-    },
+        scrollContent: {
+            flexGrow:
+                1,
 
+            paddingHorizontal:
+                24,
 
-    header: {
-      height: 72,
+            paddingTop:
+                8,
 
-      flexDirection:
-        'row',
+            paddingBottom:
+                15,
+        },
 
-      alignItems:
-        'center',
+        brand: {
+            minHeight:
+                48,
 
-      justifyContent:
-        'center',
+            flexDirection:
+                'row',
 
-      gap: 8,
-    },
+            alignItems:
+                'center',
 
+            justifyContent:
+                'center',
 
-    logo: {
-      width: 34,
+            gap:
+                8,
+        },
 
-      height: 34,
-    },
+        brandLogo: {
+            width:
+                32,
 
+            height:
+                32,
+        },
 
-    aiditText: {
-      color:
-        AiditColors.navy,
+        brandText: {
+            color:
+                AiditColors.navy,
 
-      fontSize: 16,
+            fontSize:
+                11,
 
-      lineHeight: 20,
+            lineHeight:
+                14,
 
-      fontWeight:
-        '800',
+            fontWeight:
+                '900',
 
-      letterSpacing:
-        1.2,
-    },
+            letterSpacing:
+                1.65,
+        },
 
+        main: {
+            flex:
+                1,
 
-    content: {
-      flex: 1,
+            alignItems:
+                'center',
 
-      alignItems:
-        'center',
+            justifyContent:
+                'center',
 
-      justifyContent:
-        'center',
+            paddingTop:
+                0,
 
-      paddingHorizontal:
-        8,
+            paddingBottom:
+                18,
+        },
 
-      paddingBottom:
-        28,
-    },
+        agentArea: {
+            width:
+                104,
 
+            height:
+                104,
 
-    agentArea: {
-      width: 150,
+            alignItems:
+                'center',
 
-      height: 150,
+            justifyContent:
+                'center',
 
-      alignItems:
-        'center',
+            marginBottom:
+                11,
+        },
 
-      justifyContent:
-        'center',
+        hero: {
+            width:
+                '100%',
 
-      marginBottom:
-        26,
-    },
+            alignItems:
+                'center',
+        },
 
+        title: {
+            color:
+                AiditColors.navy,
 
-    glowLarge: {
-      position:
-        'absolute',
+            fontSize:
+                31,
 
-      width: 150,
+            lineHeight:
+                35,
 
-      height: 150,
+            fontWeight:
+                '900',
 
-      borderRadius: 75,
+            letterSpacing:
+                -0.95,
 
-      backgroundColor:
-        'rgba(13, 99, 243, 0.045)',
-    },
+            textAlign:
+                'center',
+        },
 
+        productCopy: {
+            width:
+                '100%',
 
-    glowSmall: {
-      position:
-        'absolute',
+            maxWidth:
+                350,
 
-      width: 116,
+            alignItems:
+                'center',
 
-      height: 116,
+            marginTop:
+                15,
+        },
 
-      borderRadius: 58,
+        productText: {
+            maxWidth:
+                340,
 
-      backgroundColor:
-        'rgba(13, 99, 243, 0.065)',
-    },
+            color:
+                '#627B9A',
 
+            fontSize:
+                14.4,
 
-    agentContainer: {
-      width: 104,
+            lineHeight:
+                20.5,
 
-      height: 104,
+            fontWeight:
+                '500',
 
-      borderRadius: 52,
+            textAlign:
+                'center',
+        },
 
-      alignItems:
-        'center',
+        promiseBlock: {
+            width:
+                '100%',
 
-      justifyContent:
-        'center',
+            maxWidth:
+                355,
 
-      backgroundColor:
-        'rgba(255, 255, 255, 0.72)',
+            alignItems:
+                'center',
 
-      shadowColor:
-        '#0D63F3',
+            marginTop:
+                27,
+        },
 
-      shadowOffset: {
-        width: 0,
-        height: 12,
-      },
+        accentLine: {
+            width:
+                34,
 
-      shadowOpacity:
-        0.1,
+            height:
+                3,
 
-      shadowRadius:
-        30,
+            marginBottom:
+                17,
 
-      elevation:
-        5,
-    },
+            borderRadius:
+                99,
 
+            backgroundColor:
+                AiditColors.blue,
+        },
 
-    title: {
-      maxWidth: 330,
+        promiseLineDark: {
+            color:
+                AiditColors.navy,
 
-      color:
-        AiditColors.navy,
+            fontSize:
+                25.5,
 
-      fontSize: 28,
+            lineHeight:
+                29,
 
-      lineHeight: 34,
+            fontWeight:
+                '900',
 
-      fontWeight:
-        '800',
+            letterSpacing:
+                -0.8,
 
-      textAlign:
-        'center',
+            textAlign:
+                'center',
+        },
 
-      letterSpacing:
-        -0.4,
-    },
+        promiseLineBlue: {
+            marginTop:
+                -1,
 
+            color:
+                AiditColors.blue,
 
-    description: {
-      maxWidth: 345,
+            fontSize:
+                25.5,
 
-      marginTop: 12,
+            lineHeight:
+                29,
 
-      color:
-        AiditColors.muted,
+            fontWeight:
+                '900',
 
-      fontSize: 15,
+            letterSpacing:
+                -0.8,
 
-      lineHeight: 22,
+            textAlign:
+                'center',
+        },
 
-      fontWeight:
-        '400',
+        bottom: {
+            width:
+                '100%',
 
-      textAlign:
-        'center',
-    },
+            paddingTop:
+                8,
+        },
 
+        continueAnimation: {
+            width:
+                '100%',
+        },
 
-    bottom: {
-      width:
-        '100%',
+        continueWrap: {
+            width:
+                '100%',
 
-      paddingBottom:
-        18,
-    },
+            overflow:
+                'hidden',
 
+            borderRadius:
+                18,
 
-    continueWrap: {
-      width:
-        '100%',
+            shadowColor:
+                AiditColors.blue,
 
-      borderRadius:
-        17,
+            shadowOffset: {
+                width:
+                    0,
 
-      overflow:
-        'hidden',
+                height:
+                    8,
+            },
 
-      shadowColor:
-        '#0D63F3',
+            shadowOpacity:
+                0.16,
 
-      shadowOffset: {
-        width: 0,
-        height: 8,
-      },
+            shadowRadius:
+                18,
 
-      shadowOpacity:
-        0.16,
+            elevation:
+                5,
+        },
 
-      shadowRadius:
-        18,
+        continuePressed: {
+            opacity:
+                0.82,
 
-      elevation:
-        5,
-    },
+            transform: [
+                {
+                    scale:
+                        0.992,
+                },
+            ],
+        },
 
+        continueButton: {
+            height:
+                56,
 
-    continueButton: {
-      height:
-        56,
+            alignItems:
+                'center',
 
-      borderRadius:
-        17,
+            justifyContent:
+                'center',
 
-      alignItems:
-        'center',
+            borderRadius:
+                18,
+        },
 
-      justifyContent:
-        'center',
-    },
+        continueText: {
+            color:
+                '#FFFFFF',
 
+            fontSize:
+                16,
 
-    continueText: {
-      color:
-        '#FFFFFF',
+            lineHeight:
+                20,
 
-      fontSize:
-        16,
+            fontWeight:
+                '800',
 
-      lineHeight:
-        20,
+            letterSpacing:
+                -0.05,
+        },
 
-      fontWeight:
-        '800',
+        loginButton: {
+            alignSelf:
+                'center',
 
-      letterSpacing:
-        0.1,
-    },
+            marginTop:
+                9,
 
+            paddingHorizontal:
+                12,
 
-    loginButton: {
-      alignSelf:
-        'center',
+            paddingVertical:
+                10,
+        },
 
-      paddingHorizontal:
-        12,
+        loginText: {
+            color:
+                '#7187A2',
 
-      paddingVertical:
-        12,
+            fontSize:
+                13,
 
-      marginTop:
-        7,
-    },
+            lineHeight:
+                18,
 
+            fontWeight:
+                '500',
 
-    loginText: {
-      color:
-        AiditColors.muted,
+            textAlign:
+                'center',
+        },
 
-      fontSize:
-        13,
+        loginLink: {
+            color:
+                AiditColors.blue,
 
-      lineHeight:
-        18,
-
-      fontWeight:
-        '500',
-    },
-
-
-    loginLink: {
-      color:
-        AiditColors.blue,
-
-      fontWeight:
-        '800',
-    },
-
-
-    pressed: {
-      opacity:
-        0.78,
-    },
-  });
+            fontWeight:
+                '800',
+        },
+    });

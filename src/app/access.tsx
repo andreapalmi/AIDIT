@@ -1,66 +1,70 @@
 import {
-    useMemo,
-    useRef,
-    useState,
+  useMemo,
+  useRef,
+  useState,
 } from 'react';
 
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Modal,
-    Animated as NativeAnimated,
-    Easing as NativeEasing,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Animated as NativeAnimated,
+  Easing as NativeEasing,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 
 import {
-    LinearGradient,
+  LinearGradient,
 } from 'expo-linear-gradient';
 
 import {
-    useLocalSearchParams,
-    useRouter,
+  useLocalSearchParams,
+  useRouter,
 } from 'expo-router';
 
 import {
-    SafeAreaView,
+  SafeAreaView,
 } from 'react-native-safe-area-context';
 
 import Animated, {
-    Easing,
-    FadeInDown,
+  Easing,
+  FadeInDown,
 } from 'react-native-reanimated';
 
 import {
-    AiditAgent,
+  AiditAgent,
 } from '@/components/aidit/AiditAgent';
 
 import {
-    SelectionDropdown,
+  SelectionDropdown,
 } from '@/components/forms/SelectionDropdown';
 
 import {
-    ConfindustriaLogo,
+  ConfindustriaLogo,
 } from '@/components/branding/ConfindustriaLogo';
 
 import {
-    AiditColors,
+  CodeRouteHelpModal,
+} from '@/components/onboarding/CodeRouteHelpModal';
+
+import {
+  AiditColors,
 } from '@/constants/aidit-theme';
 
 import {
-    setAiditSetupCompletionPending,
+  setAiditSetupCompletionPending,
 } from '@/lib/aidit-ui-state';
 
 import {
-    useAuth,
-    type CompanySize,
+  useAuth,
+  type CompanySize,
 } from '@/context/AuthContext';
 
 type OnboardingStep =
@@ -400,11 +404,19 @@ type ProgressProps = {
     OnboardingStep;
 };
 
+function isColleagueInvitationCodeFormat(
+  value: string,
+) {
+  return /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(
+    value.trim(),
+  );
+}
+
 function OnboardingProgress({
   step,
 }: ProgressProps) {
   const labels = [
-    'Invito',
+    'Codice',
     'Azienda',
     'Account',
   ];
@@ -1062,6 +1074,10 @@ export default function AccessScreen() {
       mode?:
         | string
         | string[];
+
+      code?:
+        | string
+        | string[];
     }>();
 
   const rawMode =
@@ -1070,6 +1086,13 @@ export default function AccessScreen() {
     )
       ? params.mode[0]
       : params.mode;
+
+  const rawCodeParam =
+    Array.isArray(
+      params.code,
+    )
+      ? params.code[0]
+      : params.code;
 
   const isLogin =
     rawMode ===
@@ -1140,7 +1163,20 @@ export default function AccessScreen() {
     inviteCode,
     setInviteCode,
   ] =
-    useState('');
+    useState(
+      isLogin
+        ? ''
+        : rawCodeParam ??
+          '',
+    );
+
+  const [
+    colleagueCodeDetected,
+    setColleagueCodeDetected,
+  ] =
+    useState<string | null>(
+      null,
+    );
 
   const [
     verifiedCode,
@@ -1609,6 +1645,18 @@ export default function AccessScreen() {
     );
 
     if (
+      isColleagueInvitationCodeFormat(
+        value,
+      )
+    ) {
+      setColleagueCodeDetected(
+        value
+          .trim()
+          .toUpperCase(),
+      );
+    }
+
+    if (
       verifiedCode
     ) {
       setVerifiedCode(
@@ -1632,7 +1680,21 @@ export default function AccessScreen() {
     ) {
       Alert.alert(
         'Inserisci il codice',
-        'Lo trovi nella mail ricevuta da Confindustria.',
+        'Lo trovi nella comunicazione ricevuta da Confindustria.',
+      );
+
+      return;
+    }
+
+    if (
+      isColleagueInvitationCodeFormat(
+        inviteCode,
+      )
+    ) {
+      setColleagueCodeDetected(
+        inviteCode
+          .trim()
+          .toUpperCase(),
       );
 
       return;
@@ -3114,6 +3176,41 @@ export default function AccessScreen() {
         }
       />
 
+      <CodeRouteHelpModal
+        visible={
+          Boolean(
+            colleagueCodeDetected,
+          )
+        }
+        title="Questo è un invito di un collega"
+        message="Questo codice va inserito nella sezione per chi è stato invitato da un collega."
+        actionLabel="Vai all’invito del collega"
+        onClose={() =>
+          setColleagueCodeDetected(
+            null,
+          )
+        }
+        onGoToCorrectSection={() => {
+          const code =
+            colleagueCodeDetected;
+
+          setColleagueCodeDetected(
+            null,
+          );
+
+          router.replace({
+            pathname:
+              '/join' as any,
+
+            params: {
+              code:
+                code ??
+                inviteCode,
+            },
+          });
+        }}
+      />
+
     </View>
   );
 }
@@ -3292,12 +3389,12 @@ function StepInvite({
       }>
 
       <StepHero
-        title="Il tuo invito"
-        description="Inserisci il codice che trovi nella mail ricevuta da Confindustria."
+        title="Invito Confindustria"
+        description="Inserisci il codice ricevuto nell’invito Confindustria per entrare in AIDIT."
       />
 
       <FieldLabel
-        text="Codice invito"
+        text="Codice Confindustria"
       />
 
       <TextInput
@@ -3325,7 +3422,7 @@ function StepInvite({
         style={
           styles.helperTextCentered
         }>
-        È il codice presente nella mail d’invito.
+        È il codice presente nell’invito Confindustria che hai ricevuto.
       </Text>
 
       <View

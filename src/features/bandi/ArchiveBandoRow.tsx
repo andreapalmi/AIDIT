@@ -24,6 +24,7 @@ import {
     getBandoSymbol,
     getMatchLabel,
     getMatchScore,
+    isSemanticDeadlineValue,
 } from './bandi-utils';
 
 export function ArchiveBandoRow({
@@ -176,7 +177,9 @@ export function ArchiveBandoRow({
                                     styles.metaExpired,
                             ]}
                         >
-                            {score}% · {getMatchLabel(score)}
+                            {score === null
+                                ? 'Da valutare'
+                                : `${score}% · ${getMatchLabel(score)}`}
                         </Text>
                     </View>
 
@@ -193,9 +196,13 @@ export function ArchiveBandoRow({
                     >
                         {expired
                             ? 'Scaduto'
-                            : `Scade ${formatCompactDate(
+                            : isSemanticDeadlineValue(
                                   bando.deadlineValue,
-                              )}`}
+                              )
+                              ? bando.deadline
+                              : `Scade ${formatCompactDate(
+                                    bando.deadlineValue,
+                                )}`}
                     </Text>
                 </View>
             </View>

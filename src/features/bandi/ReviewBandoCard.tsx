@@ -230,7 +230,7 @@ export function ReviewBandoCard({
                         styles.matchScore
                     }
                 >
-                    {score}%
+                    {score === null ? '—' : `${score}%`}
                 </Text>
 
                 <Text
@@ -238,9 +238,9 @@ export function ReviewBandoCard({
                         styles.matchText
                     }
                 >
-                    {getMatchLabel(
+                    {`${getMatchLabel(
                         score,
-                    )}
+                    )} · ${bando.verificationLabel}`}
                 </Text>
             </View>
 

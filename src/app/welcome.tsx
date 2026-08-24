@@ -15,6 +15,10 @@ import {
 } from 'expo-router';
 
 import {
+    SymbolView,
+} from 'expo-symbols';
+
+import {
     SafeAreaView,
 } from 'react-native-safe-area-context';
 
@@ -56,6 +60,13 @@ export default function WelcomeScreen() {
                 mode:
                     'register',
             },
+        });
+    }
+
+    function handleJoinCompany() {
+        router.push({
+            pathname:
+                '/join' as any,
         });
     }
 
@@ -323,12 +334,18 @@ export default function WelcomeScreen() {
                                             AiditColors.blue2,
                                         ]}
                                         start={{
-                                            x: 0,
-                                            y: 0,
+                                            x:
+                                                0,
+
+                                            y:
+                                                0,
                                         }}
                                         end={{
-                                            x: 1,
-                                            y: 1,
+                                            x:
+                                                1,
+
+                                            y:
+                                                1,
                                         }}
                                         style={
                                             styles.continueButton
@@ -339,9 +356,105 @@ export default function WelcomeScreen() {
                                                 styles.continueText
                                             }
                                         >
-                                            Inizia configurazione
+                                            Entra con invito Confindustria
                                         </Text>
                                     </LinearGradient>
+                                </Pressable>
+                            </Animated.View>
+
+                            <Animated.View
+                                entering={
+                                    FadeInDown
+                                        .duration(
+                                            440,
+                                        )
+                                        .delay(
+                                            890,
+                                        )
+                                        .easing(
+                                            Easing.out(
+                                                Easing.cubic,
+                                            ),
+                                        )
+                                }
+                            >
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={
+                                        handleJoinCompany
+                                    }
+                                    style={({
+                                        pressed,
+                                    }) => [
+                                        styles.joinButton,
+
+                                        pressed &&
+                                            styles.continuePressed,
+                                    ]}
+                                >
+                                    <View
+                                        style={
+                                            styles.joinIcon
+                                        }
+                                    >
+                                        <SymbolView
+                                            name={{
+                                                ios:
+                                                    'person.2.badge.gearshape.fill',
+
+                                                android:
+                                                    'group_add',
+
+                                                web:
+                                                    'group_add',
+                                            } as any}
+                                            tintColor={
+                                                AiditColors.blue
+                                            }
+                                            size={
+                                                16
+                                            }
+                                        />
+                                    </View>
+
+                                    <View
+                                        style={
+                                            styles.joinCopy
+                                        }
+                                    >
+                                        <Text
+                                            style={
+                                                styles.joinTitle
+                                            }
+                                        >
+                                            Entra con invito di un collega
+                                        </Text>
+
+                                        <Text
+                                            style={
+                                                styles.joinSubtitle
+                                            }
+                                        >
+                                            Un collega della tua azienda ti ha invitato su AIDIT?
+                                        </Text>
+                                    </View>
+
+                                    <SymbolView
+                                        name={{
+                                            ios:
+                                                'chevron.right',
+
+                                            android:
+                                                'chevron_right',
+
+                                            web:
+                                                'chevron_right',
+                                        }}
+                                        tintColor="#6A82A0"
+                                        size={
+                                            13
+                                        }
+                                    />
                                 </Pressable>
                             </Animated.View>
 
@@ -352,7 +465,7 @@ export default function WelcomeScreen() {
                                             400,
                                         )
                                         .delay(
-                                            900,
+                                            1030,
                                         )
                                 }
                             >
@@ -730,6 +843,100 @@ const styles =
 
             letterSpacing:
                 -0.05,
+        },
+
+        joinButton: {
+            minHeight:
+                64,
+
+            flexDirection:
+                'row',
+
+            alignItems:
+                'center',
+
+            gap:
+                10,
+
+            marginTop:
+                11,
+
+            paddingHorizontal:
+                12,
+
+            borderRadius:
+                18,
+
+            backgroundColor:
+                '#DDEBFC',
+
+            borderWidth:
+                1,
+
+            borderColor:
+                '#C0D5EF',
+        },
+
+        joinIcon: {
+            width:
+                38,
+
+            height:
+                38,
+
+            alignItems:
+                'center',
+
+            justifyContent:
+                'center',
+
+            flexShrink:
+                0,
+
+            borderRadius:
+                12,
+
+            backgroundColor:
+                'rgba(255,255,255,0.72)',
+        },
+
+        joinCopy: {
+            flex:
+                1,
+
+            minWidth:
+                0,
+        },
+
+        joinTitle: {
+            color:
+                '#264B75',
+
+            fontSize:
+                12.5,
+
+            lineHeight:
+                16,
+
+            fontWeight:
+                '900',
+        },
+
+        joinSubtitle: {
+            marginTop:
+                2,
+
+            color:
+                '#6D829A',
+
+            fontSize:
+                8.6,
+
+            lineHeight:
+                12,
+
+            fontWeight:
+                '600',
         },
 
         loginButton: {

@@ -1,4 +1,3 @@
-import { AiditAgent } from '@/components/aidit/AiditAgent';
 import { NotificationsPanel } from '@/components/notifications/NotificationsPanel';
 import { DetailModal } from '@/features/bandi/DetailModal';
 import { HomeHeader } from '@/features/bandi/HomeHeader';
@@ -6,11 +5,14 @@ import { NewBandiReview } from '@/features/bandi/NewBandiReview';
 import { NormalHome } from '@/features/bandi/NormalHome';
 
 import {
-  CONFINDUSTRIA_BLUE,
-  ICE,
+  ICE
 } from '@/features/bandi/bandi-utils';
 
 import { useBandiScreenController } from '@/features/bandi/useBandiScreenController';
+
+import {
+  useBandiLocalStateResetCommand,
+} from '@/features/bandi/useBandiLocalStateResetCommand';
 
 import { useAiditIntroFinished } from '@/lib/aidit-ui-state';
 
@@ -23,19 +25,28 @@ import {
   Animated as NativeAnimated,
   Easing as NativeEasing,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 
 import Animated, {
   Easing,
   FadeInDown,
-  FadeOutUp,
 } from 'react-native-reanimated';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function BandiScreen() {
+export default function BandiScreenRoute() {
+    const resetVersion =
+        useBandiLocalStateResetCommand();
+
+    return (
+        <BandiScreen
+            key={`bandi-local-reset-${resetVersion}`}
+        />
+    );
+}
+
+function BandiScreen() {
     const router =
         useRouter();
 
@@ -253,9 +264,6 @@ export default function BandiScreen() {
                             onOpenReview={
                                 controller.openReviewFromHome
                             }
-                            onSimulate={
-                                controller.simulateBando
-                            }
                         />
                     </View>
                 ) : null}
@@ -297,62 +305,6 @@ export default function BandiScreen() {
                         }
                     />
                 </NativeAnimated.View>
-            ) : null}
-
-            {controller.toast ? (
-                <Animated.View
-                    key={
-                        controller.toastKey
-                    }
-                    entering={
-                        FadeInDown.duration(
-                            320,
-                        )
-                    }
-                    exiting={
-                        FadeOutUp.duration(
-                            220,
-                        )
-                    }
-                    style={
-                        styles.toast
-                    }
-                >
-                    <View
-                        style={
-                            styles.toastOrb
-                        }
-                    >
-                        <AiditAgent
-                            size={
-                                34
-                            }
-                            mode="success"
-                        />
-                    </View>
-
-                    <View
-                        style={
-                            styles.toastBody
-                        }
-                    >
-                        <Text
-                            style={
-                                styles.toastTitle
-                            }
-                        >
-                            Nuovo bando
-                        </Text>
-
-                        <Text
-                            style={
-                                styles.toastSubtitle
-                            }
-                        >
-                            È pronto da vedere.
-                        </Text>
-                    </View>
-                </Animated.View>
             ) : null}
 
             {controller.reviewOpen ? (
@@ -424,7 +376,6 @@ export default function BandiScreen() {
 
 const styles =
     StyleSheet.create({
-
         homeShell: {
             flex:
                 1,
@@ -487,98 +438,5 @@ const styles =
         safeArea: {
             flex:
                 1,
-        },
-
-        toast: {
-            position:
-                'absolute',
-
-            left:
-                22,
-
-            right:
-                22,
-
-            top:
-                72,
-
-            zIndex:
-                80,
-
-            flexDirection:
-                'row',
-
-            alignItems:
-                'center',
-
-            gap:
-                10,
-
-            padding:
-                12,
-
-            borderRadius:
-                18,
-
-            backgroundColor:
-                CONFINDUSTRIA_BLUE,
-
-            borderWidth:
-                1,
-
-            borderColor:
-                '#315E9D',
-
-            shadowColor:
-                '#163A70',
-
-            shadowOpacity:
-                0.2,
-
-            shadowRadius:
-                14,
-
-            shadowOffset: {
-                width:
-                    0,
-
-                height:
-                    7,
-            },
-        },
-
-        toastBody: {
-            flex:
-                1,
-        },
-
-        toastOrb: {
-            width:
-                38,
-
-            alignItems:
-                'center',
-        },
-
-        toastSubtitle: {
-            marginTop:
-                2,
-
-            color:
-                '#DCE8F7',
-
-            fontSize:
-                8.8,
-        },
-
-        toastTitle: {
-            color:
-                '#FFFFFF',
-
-            fontSize:
-                10.8,
-
-            fontWeight:
-                '900',
         },
     });

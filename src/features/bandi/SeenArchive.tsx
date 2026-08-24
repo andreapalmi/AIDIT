@@ -24,6 +24,7 @@ import {
   SortMode,
   TEXT_BLUE,
   getMatchScore,
+  getMatchSortScore,
   matchesSearch,
 } from './bandi-utils';
 
@@ -69,22 +70,22 @@ export function SeenArchive({
     items = items.filter((bando) => {
       const score = getMatchScore(bando);
 
-      if (matchFilter === 'high') return score >= 90;
-      if (matchFilter === 'medium') return score >= 80 && score < 90;
-      if (matchFilter === 'possible') return score < 80;
+      if (matchFilter === 'high') return score !== null && score >= 90;
+      if (matchFilter === 'medium') return score !== null && score >= 80 && score < 90;
+      if (matchFilter === 'possible') return score === null || score < 80;
 
       return true;
     });
 
     if (sort === 'relevance') {
       return [...items].sort(
-        (a, b) => getMatchScore(b) - getMatchScore(a),
+        (a, b) => getMatchSortScore(b) - getMatchSortScore(a),
       );
     }
 
     if (sort === 'relevanceAsc') {
       return [...items].sort(
-        (a, b) => getMatchScore(a) - getMatchScore(b),
+        (a, b) => getMatchSortScore(a) - getMatchSortScore(b),
       );
     }
 

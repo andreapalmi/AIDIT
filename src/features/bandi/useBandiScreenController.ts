@@ -1,16 +1,23 @@
 import { useAuth } from '@/context/AuthContext';
 import {
     Bando,
-    initialBandi,
-    simulatedBandi,
 } from '@/data/demo-bandi';
 import {
     AiditNotification,
     AiditNotificationDestination,
-    initialNotifications,
 } from '@/data/demo-notifications';
 import { setBandiReviewImmersive } from '@/lib/aidit-ui-state';
+import { db } from '@/lib/firebase';
+import { subscribeToOpportunities } from '@/services/opportunities';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+    arrayUnion,
+    doc,
+    getDoc,
+    onSnapshot,
+    serverTimestamp,
+    setDoc,
+} from 'firebase/firestore';
 import {
     useCallback,
     useEffect,
@@ -24,1276 +31,1711 @@ import {
     getUnseenSignature,
 } from './bandi-utils';
 
-const initialBandoIds = new Set(
-  initialBandi.map((bando) => bando.id),
-);
-
 /*
  * Stato solo di sessione.
- * Si azzera con un vero reload/riavvio dell'app, ma non quando l'utente
- * cambia tab e torna su Bandi nello stesso runtime JS.
+ *
+ * Si azzera con un vero reload/riavvio del runtime JS,
+ * ma non quando l'utente cambia tab e torna su Bandi.
  */
-const autoReviewPresentedUsersThisRuntime = new Set<string>();
+const autoReviewPresentedUsersThisRuntime =
+    new Set<string>();
 
 const RECENTLY_VIEWED_WINDOW_MS =
-  7 * 24 * 60 * 60 * 1000;
+    7 *
+    24 *
+    60 *
+    60 *
+    1000;
 
-type ViewedAtById = Record<string, number>;
-const dismissedReviewSignaturesThisRuntime =
-  new Map<string, string>();
+type ViewedAtById =
+    Record<
+        string,
+        number
+    >;
 
-function isStoredBando(
-  value: unknown,
-): value is Bando {
-  if (
-    !value ||
-    typeof value !== 'object'
-  ) {
-    return false;
-  }
-
-  const candidate =
-    value as Partial<Bando>;
-
-  return (
-    typeof candidate.id === 'number' &&
-    (
-      candidate.status === 'active' ||
-      candidate.status === 'expired'
-    ) &&
-    typeof candidate.category === 'string' &&
-    typeof candidate.isNew === 'boolean' &&
-    typeof candidate.title === 'string' &&
-    typeof candidate.amount === 'string' &&
-    typeof candidate.deadline === 'string' &&
-    typeof candidate.deadlineValue === 'string' &&
-    typeof candidate.source === 'string' &&
-    typeof candidate.description === 'string'
-  );
-}
-
-function mergeStoredBandi(
-  stored: Bando[],
+function parseSeenIds(
+    value: unknown,
 ) {
-  const byId =
-    new Map<number, Bando>();
+    const result =
+        new Set<number>();
 
-  initialBandi.forEach(
-    (bando) =>
-      byId.set(
-        bando.id,
-        bando,
-      ),
-  );
-
-  stored.forEach((bando) => {
-    if (
-      !initialBandoIds.has(
-        bando.id,
-      )
-    ) {
-      byId.set(
-        bando.id,
-        bando,
-      );
+    if (!Array.isArray(value)) {
+        return result;
     }
-  });
 
-  return [...byId.values()].sort(
-    (a, b) =>
-      b.id - a.id,
-  );
+    value.forEach(
+        (item) => {
+            if (
+                typeof item ===
+                    'number' &&
+                Number.isFinite(item)
+            ) {
+                result.add(item);
+            }
+        },
+    );
+
+    return result;
 }
+
+function parseViewedAtById(
+    value: unknown,
+): ViewedAtById {
+    const result:
+        ViewedAtById =
+            {};
+
+    if (
+        !value ||
+        typeof value !==
+            'object' ||
+        Array.isArray(value)
+    ) {
+        return result;
+    }
+
+    Object.entries(value).forEach(
+        ([
+            key,
+            timestamp,
+        ]) => {
+            if (
+                Number.isFinite(
+                    Number(key),
+                ) &&
+                typeof timestamp ===
+                    'number' &&
+                Number.isFinite(
+                    timestamp,
+                )
+            ) {
+                result[key] =
+                    timestamp;
+            }
+        },
+    );
+
+    return result;
+}
+
+function mergeViewedAtById(
+    first: ViewedAtById,
+    second: ViewedAtById,
+) {
+    const merged = {
+        ...first,
+    };
+
+    Object.entries(second).forEach(
+        ([
+            key,
+            timestamp,
+        ]) => {
+            merged[key] =
+                Math.max(
+                    merged[key] ?? 0,
+                    timestamp,
+                );
+        },
+    );
+
+    return merged;
+}
+
+const dismissedReviewSignaturesThisRuntime =
+    new Map<
+        string,
+        string
+    >();
+
+/*
+ * Modalità SOLO Development.
+ *
+ * Avviando Expo con:
+ *
+ * EXPO_PUBLIC_AIDIT_FORCE_REMOTE_NEW=true
+ *
+ * tutti i bandi REALI attivi ricevuti nel primo snapshot
+ * Firestore vengono trattati nuovamente come "non visti".
+ *
+ * In Release questa modalità non può attivarsi.
+ */
+const FORCE_REMOTE_NEW_IN_DEV =
+    __DEV__ &&
+    process.env
+        .EXPO_PUBLIC_AIDIT_FORCE_REMOTE_NEW ===
+        'true';
 
 export function useBandiScreenController({
-  skipInitialReview = false,
+    skipInitialReview =
+        false,
 }: {
-  skipInitialReview?: boolean;
+    skipInitialReview?:
+        boolean;
 } = {}) {
-  const { user } =
-    useAuth();
-
-  const {
-    width,
-    height,
-  } =
-    useWindowDimensions();
-
-  const userKey =
-    user?.uid ?? 'guest';
-
-  const [
-    bandi,
-    setBandi,
-  ] =
-    useState(
-      initialBandi,
-    );
-
-  const [
-    seenIds,
-    setSeenIds,
-  ] =
-    useState<Set<number>>(
-      getDefaultSeenIds,
-    );
-
-  const [
-    viewedAtById,
-    setViewedAtById,
-  ] =
-    useState<ViewedAtById>(
-      {},
-    );
-
-  const [
-    stateReady,
-    setStateReady,
-  ] =
-    useState(false);
-
-  /*
-   * Diventa true soltanto quando abbiamo deciso se, al primo
-   * ingresso, dobbiamo aprire la review oppure mostrare la Home.
-   *
-   * Serve a evitare un frame di Home / loading tra onboarding
-   * e review dei nuovi bandi.
-   */
-  const [
-    initialReviewResolved,
-    setInitialReviewResolved,
-  ] =
-    useState(false);
-
-  const [
-    dismissedReviewSignature,
-    setDismissedReviewSignature,
-  ] =
-    useState('');
-
-  const [
-    savedIds,
-    setSavedIds,
-  ] =
-    useState<Set<number>>(
-      new Set(),
-    );
-
-  const [
-    selected,
-    setSelected,
-  ] =
-    useState<Bando | null>(
-      null,
-    );
-
-  const [
-    notifications,
-    setNotifications,
-  ] =
-    useState<
-      AiditNotification[]
-    >(
-      initialNotifications,
-    );
-
-  const [
-    notificationsOpen,
-    setNotificationsOpen,
-  ] =
-    useState(false);
-
-  const [
-    reviewOpen,
-    setReviewOpen,
-  ] =
-    useState(false);
-
-  const [
-    homeEntranceVersion,
-    setHomeEntranceVersion,
-  ] =
-    useState(0);
-
-  const [
-    reviewFocusId,
-    setReviewFocusId,
-  ] =
-    useState<number | null>(
-      null,
-    );
-
-  const [
-    simIndex,
-    setSimIndex,
-  ] =
-    useState(0);
-
-  const [
-    toast,
-    setToast,
-  ] =
-    useState(false);
-
-  const [
-    toastKey,
-    setToastKey,
-  ] =
-    useState(0);
-
-  const autoReviewHandledRef =
-    useRef(false);
-
-  const seenStorageKey =
-    useMemo(
-      () =>
-        `aidit-seen-bandi:${userKey}`,
-      [userKey],
-    );
-
-  const viewedAtStorageKey =
-    useMemo(
-      () =>
-        `aidit-viewed-bandi:${userKey}`,
-      [userKey],
-    );
-
-  const demoBandiStorageKey =
-    useMemo(
-      () =>
-        `aidit-demo-bandi:${userKey}`,
-      [userKey],
-    );
-
-  const persistDemoBandi =
-    useCallback(
-      (
-        items: Bando[],
-      ) => {
-        const dynamicItems =
-          items
-            .filter(
-              (bando) =>
-                !initialBandoIds.has(
-                  bando.id,
-                ),
-            )
-            .slice(0, 30);
-
-        void AsyncStorage.setItem(
-          demoBandiStorageKey,
-          JSON.stringify(
-            dynamicItems,
-          ),
-        );
-      },
-      [
-        demoBandiStorageKey,
-      ],
-    );
-
-  useEffect(
-    () => {
-      let mounted =
-        true;
-
-      autoReviewHandledRef.current =
-        false;
-
-      setStateReady(
-        false,
-      );
-
-      setInitialReviewResolved(
-        false,
-      );
-
-      setBandi(
-        initialBandi,
-      );
-
-      setSeenIds(
-        getDefaultSeenIds(),
-      );
-
-      setViewedAtById(
-        {},
-      );
-
-      setDismissedReviewSignature(
-        dismissedReviewSignaturesThisRuntime.get(
-          userKey,
-        ) ?? '',
-      );
-
-      void (
-        async () => {
-          try {
-            const [
-              rawSeen,
-              rawViewedAt,
-              rawStoredBandi,
-            ] =
-              await Promise.all([
-                AsyncStorage.getItem(
-                  seenStorageKey,
-                ),
-
-                AsyncStorage.getItem(
-                  viewedAtStorageKey,
-                ),
-
-                AsyncStorage.getItem(
-                  demoBandiStorageKey,
-                ),
-              ]);
-
-            const mergedSeen =
-              getDefaultSeenIds();
-
-            const parsedSeen:
-              unknown =
-                rawSeen
-                  ? JSON.parse(
-                      rawSeen,
-                    )
-                  : [];
-
-            if (
-              Array.isArray(
-                parsedSeen,
-              )
-            ) {
-              parsedSeen.forEach(
-                (value) => {
-                  if (
-                    typeof value ===
-                    'number'
-                  ) {
-                    mergedSeen.add(
-                      value,
-                    );
-                  }
-                },
-              );
-            }
-
-            const parsedViewedAt: ViewedAtById = {};
-
-            if (
-              rawViewedAt
-            ) {
-              const value: unknown =
-                JSON.parse(
-                  rawViewedAt,
-                );
-
-              if (
-                value &&
-                typeof value ===
-                  'object' &&
-                !Array.isArray(
-                  value,
-                )
-              ) {
-                Object.entries(
-                  value,
-                ).forEach(
-                  ([
-                    key,
-                    timestamp,
-                  ]) => {
-                    if (
-                      Number.isFinite(
-                        Number(
-                          key,
-                        ),
-                      ) &&
-                      typeof timestamp ===
-                        'number' &&
-                      Number.isFinite(
-                        timestamp,
-                      )
-                    ) {
-                      parsedViewedAt[
-                        key
-                      ] =
-                        timestamp;
-                    }
-                  },
-                );
-              }
-            }
-
-            let storedBandi:
-              Bando[] = [];
-
-            if (
-              rawStoredBandi
-            ) {
-              const parsedBandi:
-                unknown =
-                  JSON.parse(
-                    rawStoredBandi,
-                  );
-
-              if (
-                Array.isArray(
-                  parsedBandi,
-                )
-              ) {
-                storedBandi =
-                  parsedBandi.filter(
-                    isStoredBando,
-                  );
-              }
-            }
-
-            if (
-              !mounted
-            ) {
-              return;
-            }
-
-            setBandi(
-              mergeStoredBandi(
-                storedBandi,
-              ),
-            );
-
-            setSeenIds(
-              mergedSeen,
-            );
-
-            setViewedAtById(
-              parsedViewedAt,
-            );
-
-            setDismissedReviewSignature(
-              dismissedReviewSignaturesThisRuntime.get(
-                userKey,
-              ) ?? '',
-            );
-          } catch {
-            if (
-              !mounted
-            ) {
-              return;
-            }
-
-            const fallbackSeen =
-              getDefaultSeenIds();
-
-            setBandi(
-              initialBandi,
-            );
-
-            setSeenIds(
-              fallbackSeen,
-            );
-
-            setViewedAtById(
-              {},
-            );
-
-            setDismissedReviewSignature(
-              dismissedReviewSignaturesThisRuntime.get(
-                userKey,
-              ) ?? '',
-            );
-          } finally {
-            if (
-              mounted
-            ) {
-              setStateReady(
-                true,
-              );
-            }
-          }
-        }
-      )();
-
-      return () => {
-        mounted =
-          false;
-      };
-    },
-    [
-      demoBandiStorageKey,
-      seenStorageKey,
-      userKey,
-      viewedAtStorageKey,
-    ],
-  );
-
-  const markViewed =
-    useCallback(
-      (
-        bandoId:
-          number,
-      ) => {
-        const viewedAt =
-          Date.now();
-
-        setViewedAtById(
-          (current) => {
-            const next = {
-              ...current,
-
-              [bandoId]:
-                viewedAt,
-            };
-
-            void AsyncStorage.setItem(
-              viewedAtStorageKey,
-              JSON.stringify(
-                next,
-              ),
-            );
-
-            return next;
-          },
-        );
-      },
-      [
-        viewedAtStorageKey,
-      ],
-    );
-
-  const markSeen =
-    useCallback(
-      (
-        bandoId:
-          number,
-      ) => {
-        markViewed(
-          bandoId,
-        );
-
-        setSeenIds(
-          (current) => {
-            if (
-              current.has(
-                bandoId,
-              )
-            ) {
-              return current;
-            }
-
-            const next =
-              new Set(
-                current,
-              );
-
-            next.add(
-              bandoId,
-            );
-
-            void AsyncStorage.setItem(
-              seenStorageKey,
-              JSON.stringify([
-                ...next,
-              ]),
-            );
-
-            return next;
-          },
-        );
-      },
-      [
-        markViewed,
-        seenStorageKey,
-      ],
-    );
-
-  const toggleSaved =
-    useCallback(
-      (
-        bandoId:
-          number,
-      ) => {
-        setSavedIds(
-          (current) => {
-            const next =
-              new Set(
-                current,
-              );
-
-            if (
-              next.has(
-                bandoId,
-              )
-            ) {
-              next.delete(
-                bandoId,
-              );
-            } else {
-              next.add(
-                bandoId,
-              );
-            }
-
-            return next;
-          },
-        );
-      },
-      [],
-    );
-
-  const unseen =
-    useMemo(
-      () =>
-        bandi
-          .filter(
-            (bando) =>
-              bando.status ===
-                'active' &&
-              bando.isNew &&
-              !seenIds.has(
-                bando.id,
-              ),
-          )
-          .sort(
-            (a, b) =>
-              b.id -
-              a.id,
-          ),
-      [
+    const {
+        user,
+    } =
+        useAuth();
+
+    const {
+        width,
+        height,
+    } =
+        useWindowDimensions();
+
+    const userKey =
+        user?.uid ??
+        'guest';
+
+    const [
         bandi,
+        setBandi,
+    ] =
+        useState<
+            Bando[]
+        >(
+            [],
+        );
+
+    const [
         seenIds,
-      ],
-    );
+        setSeenIds,
+    ] =
+        useState<
+            Set<number>
+        >(
+            getDefaultSeenIds,
+        );
 
-  const recentlyViewed =
-    useMemo(
-      () => {
-        const cutoff =
-          Date.now() -
-          RECENTLY_VIEWED_WINDOW_MS;
-
-        return bandi
-          .filter(
-            (bando) =>
-              (
-                viewedAtById[
-                  bando.id
-                ] ??
-                0
-              ) >=
-              cutoff,
-          )
-          .sort(
-            (a, b) =>
-              (
-                viewedAtById[
-                  b.id
-                ] ??
-                0
-              ) -
-              (
-                viewedAtById[
-                  a.id
-                ] ??
-                0
-              ),
-          );
-      },
-      [
-        bandi,
+    const [
         viewedAtById,
-      ],
-    );
+        setViewedAtById,
+    ] =
+        useState<
+            ViewedAtById
+        >(
+            {},
+        );
 
-  const unseenSignature =
-    useMemo(
-      () =>
-        getUnseenSignature(
-          unseen,
-        ),
-      [
-        unseen,
-      ],
-    );
+    const [
+        stateReady,
+        setStateReady,
+    ] =
+        useState(
+            false,
+        );
 
-  const reviewQueue =
-    useMemo(
-      () => {
-        if (
-          !reviewFocusId
-        ) {
-          return unseen;
-        }
+    /*
+     * Prima era questo il problema:
+     *
+     * stateReady diventava true prima dell'arrivo di Firestore,
+     * quindi la review decideva che non esistevano nuovi bandi.
+     *
+     * remoteReady diventa true solo dopo il PRIMO snapshot remoto
+     * (o dopo un errore Firestore), quindi la decisione iniziale
+     * viene presa sui dati veri.
+     */
+    const [
+        remoteReady,
+        setRemoteReady,
+    ] =
+        useState(
+            false,
+        );
 
-        const focused =
-          unseen.find(
-            (bando) =>
-              bando.id ===
-              reviewFocusId,
-          );
+    const [
+        initialReviewResolved,
+        setInitialReviewResolved,
+    ] =
+        useState(
+            false,
+        );
 
-        if (
-          !focused
-        ) {
-          return unseen;
-        }
+    const [
+        dismissedReviewSignature,
+        setDismissedReviewSignature,
+    ] =
+        useState(
+            '',
+        );
 
-        return [
-          focused,
-          ...unseen.filter(
-            (bando) =>
-              bando.id !==
-              reviewFocusId,
-          ),
-        ];
-      },
-      [
-        reviewFocusId,
-        unseen,
-      ],
-    );
+    const [
+        savedIds,
+        setSavedIds,
+    ] =
+        useState<
+            Set<number>
+        >(
+            new Set(),
+        );
 
-  useEffect(
-    () => {
-      setBandiReviewImmersive(
+    const [
+        selected,
+        setSelected,
+    ] =
+        useState<
+            Bando | null
+        >(
+            null,
+        );
+
+    const [
+        notifications,
+        setNotifications,
+    ] =
+        useState<
+            AiditNotification[]
+        >(
+            [],
+        );
+
+    const [
+        notificationsOpen,
+        setNotificationsOpen,
+    ] =
+        useState(
+            false,
+        );
+
+    const [
         reviewOpen,
-      );
-
-      return () => {
-        setBandiReviewImmersive(
-          false,
-        );
-      };
-    },
-    [
-      reviewOpen,
-    ],
-  );
-
-  useEffect(
-    () => {
-      if (
-        !stateReady ||
-        autoReviewHandledRef.current
-      ) {
-        return;
-      }
-
-      autoReviewHandledRef.current =
-        true;
-
-      /*
-       * Subito dopo la prima configurazione entriamo SEMPRE in Home.
-       * I nuovi bandi restano nel CTA centrale: la review si apre solo
-       * se l'utente lo tocca. Se chiude l'app senza aprirli, al successivo
-       * vero avvio la review automatica torna disponibile.
-       */
-      if (
-        skipInitialReview
-      ) {
-        autoReviewPresentedUsersThisRuntime.add(
-          userKey,
+        setReviewOpen,
+    ] =
+        useState(
+            false,
         );
 
-        setInitialReviewResolved(
-          true,
+    const [
+        homeEntranceVersion,
+        setHomeEntranceVersion,
+    ] =
+        useState(
+            0,
         );
 
-        return;
-      }
-
-      /*
-       * La review automatica appare una volta per vero avvio/sessione.
-       * Un bando che arriva mentre l'utente è già dentro resta invece nella
-       * sezione alta della Home e non interrompe la navigazione.
-       */
-      if (
-        autoReviewPresentedUsersThisRuntime.has(
-          userKey,
-        )
-      ) {
-        setInitialReviewResolved(
-          true,
+    const [
+        reviewFocusId,
+        setReviewFocusId,
+    ] =
+        useState<
+            number | null
+        >(
+            null,
         );
 
-        return;
-      }
+    const autoReviewHandledRef =
+        useRef(
+            false,
+        );
 
-      autoReviewPresentedUsersThisRuntime.add(
-        userKey,
-      );
+    const seenStorageKey =
+        useMemo(
+            () =>
+                `aidit-seen-bandi:${userKey}`,
 
-      if (
-        unseen.length >
-          0 &&
-        unseenSignature !==
-          dismissedReviewSignature
-      ) {
+            [
+                userKey,
+            ],
+        );
+
+    const viewedAtStorageKey =
+        useMemo(
+            () =>
+                `aidit-viewed-bandi:${userKey}`,
+
+            [
+                userKey,
+            ],
+        );
+
+    const progressRef =
+        useMemo(
+            () =>
+                user
+                    ? doc(
+                          db,
+                          'userBandiProgress',
+                          user.uid,
+                      )
+                    : null,
+
+            [
+                user,
+            ],
+        );
+
+    useEffect(
+        () => {
+            let mounted =
+                true;
+
+            autoReviewHandledRef.current =
+                false;
+
+            setStateReady(
+                false,
+            );
+
+            setRemoteReady(
+                false,
+            );
+
+            setInitialReviewResolved(
+                false,
+            );
+
+            setBandi(
+                [],
+            );
+
+            setSeenIds(
+                getDefaultSeenIds(),
+            );
+
+            setViewedAtById(
+                {},
+            );
+
+            setDismissedReviewSignature(
+                dismissedReviewSignaturesThisRuntime.get(
+                    userKey,
+                ) ??
+                    '',
+            );
+
+            void (
+                async () => {
+                    let localSeen =
+                        getDefaultSeenIds();
+
+                    let localViewedAt:
+                        ViewedAtById =
+                            {};
+
+                    try {
+                        const [
+                            rawSeen,
+                            rawViewedAt,
+                        ] =
+                            await Promise.all([
+                                AsyncStorage.getItem(
+                                    seenStorageKey,
+                                ),
+
+                                AsyncStorage.getItem(
+                                    viewedAtStorageKey,
+                                ),
+                            ]);
+
+                        /*
+                         * Pulizia definitiva del vecchio catalogo demo.
+                         * Non viene più letto né ripristinato: Firestore è
+                         * l'unica fonte dei bandi mostrati nell'app.
+                         */
+                        void AsyncStorage.removeItem(
+                            `aidit-demo-bandi:${userKey}`,
+                        );
+
+                        if (rawSeen) {
+                            const parsed:
+                                unknown =
+                                    JSON.parse(
+                                        rawSeen,
+                                    );
+
+                            parseSeenIds(
+                                parsed,
+                            ).forEach(
+                                (id) =>
+                                    localSeen.add(
+                                        id,
+                                    ),
+                            );
+                        }
+
+                        if (rawViewedAt) {
+                            localViewedAt =
+                                parseViewedAtById(
+                                    JSON.parse(
+                                        rawViewedAt,
+                                    ),
+                                );
+                        }
+                    } catch (error) {
+                        console.warn(
+                            'AIDIT: impossibile leggere lo stato locale dei bandi.',
+                            error,
+                        );
+                    }
+
+                    let remoteSeen =
+                        new Set<number>();
+
+                    let remoteViewedAt:
+                        ViewedAtById =
+                            {};
+
+                    if (
+                        progressRef &&
+                        !FORCE_REMOTE_NEW_IN_DEV
+                    ) {
+                        try {
+                            const snapshot =
+                                await getDoc(
+                                    progressRef,
+                                );
+
+                            if (
+                                snapshot.exists()
+                            ) {
+                                const data =
+                                    snapshot.data();
+
+                                remoteSeen =
+                                    parseSeenIds(
+                                        data.seenIds,
+                                    );
+
+                                remoteViewedAt =
+                                    parseViewedAtById(
+                                        data.viewedAtById,
+                                    );
+                            }
+                        } catch (error) {
+                            /*
+                             * La sincronizzazione cloud è aggiuntiva: se non
+                             * è raggiungibile, conserviamo integralmente lo
+                             * stato locale già esistente sul dispositivo.
+                             */
+                            console.warn(
+                                'AIDIT: stato bandi cloud non disponibile, uso la cache locale.',
+                                error,
+                            );
+                        }
+                    }
+
+                    const mergedSeen =
+                        new Set<number>([
+                            ...localSeen,
+                            ...remoteSeen,
+                        ]);
+
+                    const mergedViewedAt =
+                        mergeViewedAtById(
+                            localViewedAt,
+                            remoteViewedAt,
+                        );
+
+                    if (!mounted) {
+                        return;
+                    }
+
+                    setSeenIds(
+                        mergedSeen,
+                    );
+
+                    setViewedAtById(
+                        mergedViewedAt,
+                    );
+
+                    void AsyncStorage.setItem(
+                        seenStorageKey,
+                        JSON.stringify([
+                            ...mergedSeen,
+                        ]),
+                    );
+
+                    void AsyncStorage.setItem(
+                        viewedAtStorageKey,
+                        JSON.stringify(
+                            mergedViewedAt,
+                        ),
+                    );
+
+                    /*
+                     * Migrazione trasparente: alla prima apertura della nuova
+                     * versione, ciò che il dispositivo conosce già come visto
+                     * viene unito allo stato dell'account. Non sovrascriviamo
+                     * mai i seenIds remoti: arrayUnion mantiene anche eventuali
+                     * visualizzazioni provenienti da un altro dispositivo.
+                     */
+                    if (
+                        progressRef &&
+                        user &&
+                        !FORCE_REMOTE_NEW_IN_DEV
+                    ) {
+                        const seenValues =
+                            [
+                                ...mergedSeen,
+                            ];
+
+                        const progressPayload = {
+                            uid:
+                                user.uid,
+
+                            seenIds:
+                                seenValues.length >
+                                0
+                                    ? arrayUnion(
+                                          ...seenValues,
+                                      )
+                                    : [],
+
+                            viewedAtById:
+                                mergedViewedAt,
+
+                            updatedAt:
+                                serverTimestamp(),
+                        };
+
+                        void setDoc(
+                            progressRef,
+                            progressPayload,
+                            {
+                                merge:
+                                    true,
+                            },
+                        ).catch(
+                            (error) => {
+                                console.warn(
+                                    "AIDIT: impossibile migrare lo stato bandi sull'account.",
+                                    error,
+                                );
+                            },
+                        );
+                    }
+
+                    setDismissedReviewSignature(
+                        dismissedReviewSignaturesThisRuntime.get(
+                            userKey,
+                        ) ??
+                            '',
+                    );
+
+                    if (mounted) {
+                        setStateReady(
+                            true,
+                        );
+                    }
+                }
+            )();
+
+            return () => {
+                mounted =
+                    false;
+            };
+        },
+
+        [
+            progressRef,
+            seenStorageKey,
+            user,
+            userKey,
+            viewedAtStorageKey,
+        ],
+    );
+
+    /*
+     * Aggiornamenti dello stato personale provenienti da altri dispositivi.
+     * La cache locale rimane attiva, ma l'account Firebase è il punto comune
+     * tra iPhone e web. Usiamo sempre una UNION, quindi uno stato "visto" non
+     * può tornare accidentalmente "nuovo" per una scrittura più vecchia.
+     */
+    useEffect(
+        () => {
+            if (
+                !progressRef ||
+                !stateReady ||
+                FORCE_REMOTE_NEW_IN_DEV
+            ) {
+                return;
+            }
+
+            return onSnapshot(
+                progressRef,
+                (snapshot) => {
+                    if (
+                        !snapshot.exists()
+                    ) {
+                        return;
+                    }
+
+                    const data =
+                        snapshot.data();
+
+                    const incomingSeen =
+                        parseSeenIds(
+                            data.seenIds,
+                        );
+
+                    const incomingViewedAt =
+                        parseViewedAtById(
+                            data.viewedAtById,
+                        );
+
+                    setSeenIds(
+                        (current) => {
+                            const next =
+                                new Set([
+                                    ...current,
+                                    ...incomingSeen,
+                                ]);
+
+                            if (
+                                next.size ===
+                                current.size
+                            ) {
+                                return current;
+                            }
+
+                            void AsyncStorage.setItem(
+                                seenStorageKey,
+                                JSON.stringify([
+                                    ...next,
+                                ]),
+                            );
+
+                            return next;
+                        },
+                    );
+
+                    setViewedAtById(
+                        (current) => {
+                            const next =
+                                mergeViewedAtById(
+                                    current,
+                                    incomingViewedAt,
+                                );
+
+                            const changed =
+                                Object.entries(
+                                    next,
+                                ).some(
+                                    ([
+                                        key,
+                                        timestamp,
+                                    ]) =>
+                                        current[key] !==
+                                        timestamp,
+                                );
+
+                            if (!changed) {
+                                return current;
+                            }
+
+                            void AsyncStorage.setItem(
+                                viewedAtStorageKey,
+                                JSON.stringify(
+                                    next,
+                                ),
+                            );
+
+                            return next;
+                        },
+                    );
+                },
+                (error) => {
+                    console.warn(
+                        'AIDIT: sincronizzazione stato bandi account non disponibile.',
+                        error,
+                    );
+                },
+            );
+        },
+
+        [
+            progressRef,
+            seenStorageKey,
+            stateReady,
+            viewedAtStorageKey,
+        ],
+    );
+
+    /*
+     * Catalogo reale Firestore.
+     *
+     * La decisione "apro subito i nuovi bandi oppure Home?"
+     * NON viene più presa prima di questo primo snapshot.
+     */
+    useEffect(
+        () => {
+            if (
+                !user ||
+                !stateReady
+            ) {
+                return;
+            }
+
+            let firstSnapshot =
+                true;
+
+            const unsubscribe =
+                subscribeToOpportunities(
+                    (
+                        items,
+                    ) => {
+                        setBandi(
+                            items,
+                        );
+
+                        if (
+                            !firstSnapshot
+                        ) {
+                            return;
+                        }
+
+                        firstSnapshot =
+                            false;
+
+                        /*
+                         * Modalità utile adesso durante lo sviluppo:
+                         * i record Firestore restano invariati, ma sul
+                         * dispositivo vengono dimenticati i "visti"
+                         * relativi ai bandi reali attivi.
+                         */
+                        if (
+                            FORCE_REMOTE_NEW_IN_DEV
+                        ) {
+                            const remoteActiveIds =
+                                new Set(
+                                    items
+                                        .filter(
+                                            (
+                                                bando,
+                                            ) =>
+                                                bando.status ===
+                                                'active',
+                                        )
+                                        .map(
+                                            (
+                                                bando,
+                                            ) =>
+                                                bando.id,
+                                        ),
+                                );
+
+                            setSeenIds(
+                                (
+                                    current,
+                                ) => {
+                                    const next =
+                                        new Set(
+                                            [
+                                                ...current,
+                                            ].filter(
+                                                (
+                                                    id,
+                                                ) =>
+                                                    !remoteActiveIds.has(
+                                                        id,
+                                                    ),
+                                            ),
+                                        );
+
+                                    void AsyncStorage.setItem(
+                                        seenStorageKey,
+
+                                        JSON.stringify([
+                                            ...next,
+                                        ]),
+                                    );
+
+                                    return next;
+                                },
+                            );
+
+                            setViewedAtById(
+                                (
+                                    current,
+                                ) => {
+                                    const next = {
+                                        ...current,
+                                    };
+
+                                    remoteActiveIds.forEach(
+                                        (
+                                            id,
+                                        ) => {
+                                            delete next[
+                                                id
+                                            ];
+                                        },
+                                    );
+
+                                    void AsyncStorage.setItem(
+                                        viewedAtStorageKey,
+
+                                        JSON.stringify(
+                                            next,
+                                        ),
+                                    );
+
+                                    return next;
+                                },
+                            );
+
+                            dismissedReviewSignaturesThisRuntime.delete(
+                                userKey,
+                            );
+
+                            autoReviewPresentedUsersThisRuntime.delete(
+                                userKey,
+                            );
+
+                            setDismissedReviewSignature(
+                                '',
+                            );
+                        }
+
+                        setRemoteReady(
+                            true,
+                        );
+                    },
+
+                    (
+                        error,
+                    ) => {
+                        console.warn(
+                            'AIDIT: impossibile sincronizzare i bandi reali.',
+
+                            error,
+                        );
+
+                        /*
+                         * Firestore non deve lasciare l'app bloccata
+                         * sulla schermata iniziale.
+                         */
+                        if (
+                            firstSnapshot
+                        ) {
+                            firstSnapshot =
+                                false;
+
+                            setRemoteReady(
+                                true,
+                            );
+                        }
+                    },
+                );
+
+            return unsubscribe;
+        },
+
+        [
+            seenStorageKey,
+            stateReady,
+            user,
+            userKey,
+            viewedAtStorageKey,
+        ],
+    );
+
+    const markViewed =
+        useCallback(
+            (
+                bandoId:
+                    number,
+            ) => {
+                const viewedAt =
+                    Date.now();
+
+                setViewedAtById(
+                    (
+                        current,
+                    ) => {
+                        const next = {
+                            ...current,
+
+                            [
+                                bandoId
+                            ]:
+                                viewedAt,
+                        };
+
+                        void AsyncStorage.setItem(
+                            viewedAtStorageKey,
+
+                            JSON.stringify(
+                                next,
+                            ),
+                        );
+
+                        return next;
+                    },
+                );
+
+                if (
+                    progressRef &&
+                    user &&
+                    !FORCE_REMOTE_NEW_IN_DEV
+                ) {
+                    void setDoc(
+                        progressRef,
+                        {
+                            uid:
+                                user.uid,
+
+                            viewedAtById: {
+                                [
+                                    bandoId
+                                ]:
+                                    viewedAt,
+                            },
+
+                            updatedAt:
+                                serverTimestamp(),
+                        },
+                        {
+                            merge:
+                                true,
+                        },
+                    ).catch(
+                        (error) => {
+                            console.warn(
+                                'AIDIT: impossibile sincronizzare il bando visualizzato.',
+                                error,
+                            );
+                        },
+                    );
+                }
+            },
+
+            [
+                progressRef,
+                user,
+                viewedAtStorageKey,
+            ],
+        );
+
+    const markSeen =
+        useCallback(
+            (
+                bandoId:
+                    number,
+            ) => {
+                markViewed(
+                    bandoId,
+                );
+
+                setSeenIds(
+                    (
+                        current,
+                    ) => {
+                        if (
+                            current.has(
+                                bandoId,
+                            )
+                        ) {
+                            return current;
+                        }
+
+                        const next =
+                            new Set(
+                                current,
+                            );
+
+                        next.add(
+                            bandoId,
+                        );
+
+                        void AsyncStorage.setItem(
+                            seenStorageKey,
+
+                            JSON.stringify([
+                                ...next,
+                            ]),
+                        );
+
+                        return next;
+                    },
+                );
+
+                if (
+                    progressRef &&
+                    user &&
+                    !FORCE_REMOTE_NEW_IN_DEV
+                ) {
+                    void setDoc(
+                        progressRef,
+                        {
+                            uid:
+                                user.uid,
+
+                            seenIds:
+                                arrayUnion(
+                                    bandoId,
+                                ),
+
+                            updatedAt:
+                                serverTimestamp(),
+                        },
+                        {
+                            merge:
+                                true,
+                        },
+                    ).catch(
+                        (error) => {
+                            console.warn(
+                                'AIDIT: impossibile sincronizzare il bando visto.',
+                                error,
+                            );
+                        },
+                    );
+                }
+            },
+
+            [
+                markViewed,
+                progressRef,
+                seenStorageKey,
+                user,
+            ],
+        );
+
+    const toggleSaved =
+        useCallback(
+            (
+                bandoId:
+                    number,
+            ) => {
+                setSavedIds(
+                    (
+                        current,
+                    ) => {
+                        const next =
+                            new Set(
+                                current,
+                            );
+
+                        if (
+                            next.has(
+                                bandoId,
+                            )
+                        ) {
+                            next.delete(
+                                bandoId,
+                            );
+                        } else {
+                            next.add(
+                                bandoId,
+                            );
+                        }
+
+                        return next;
+                    },
+                );
+            },
+
+            [],
+        );
+
+    const unseen =
+        useMemo(
+            () =>
+                bandi
+                    .filter(
+                        (
+                            bando,
+                        ) =>
+                            bando.status ===
+                                'active' &&
+                            bando.isNew &&
+                            !seenIds.has(
+                                bando.id,
+                            ),
+                    )
+                    .sort(
+                        (
+                            a,
+                            b,
+                        ) =>
+                            b.id -
+                            a.id,
+                    ),
+
+            [
+                bandi,
+                seenIds,
+            ],
+        );
+
+    const recentlyViewed =
+        useMemo(
+            () => {
+                const cutoff =
+                    Date.now() -
+                    RECENTLY_VIEWED_WINDOW_MS;
+
+                return bandi
+                    .filter(
+                        (
+                            bando,
+                        ) =>
+                            (
+                                viewedAtById[
+                                    bando.id
+                                ] ??
+                                0
+                            ) >=
+                            cutoff,
+                    )
+                    .sort(
+                        (
+                            a,
+                            b,
+                        ) =>
+                            (
+                                viewedAtById[
+                                    b.id
+                                ] ??
+                                0
+                            ) -
+                            (
+                                viewedAtById[
+                                    a.id
+                                ] ??
+                                0
+                            ),
+                    );
+            },
+
+            [
+                bandi,
+                viewedAtById,
+            ],
+        );
+
+    const unseenSignature =
+        useMemo(
+            () =>
+                getUnseenSignature(
+                    unseen,
+                ),
+
+            [
+                unseen,
+            ],
+        );
+
+    const reviewQueue =
+        useMemo(
+            () => {
+                if (
+                    !reviewFocusId
+                ) {
+                    return unseen;
+                }
+
+                const focused =
+                    unseen.find(
+                        (
+                            bando,
+                        ) =>
+                            bando.id ===
+                            reviewFocusId,
+                    );
+
+                if (
+                    !focused
+                ) {
+                    return unseen;
+                }
+
+                return [
+                    focused,
+
+                    ...unseen.filter(
+                        (
+                            bando,
+                        ) =>
+                            bando.id !==
+                            reviewFocusId,
+                    ),
+                ];
+            },
+
+            [
+                reviewFocusId,
+                unseen,
+            ],
+        );
+
+    useEffect(
+        () => {
+            setBandiReviewImmersive(
+                reviewOpen,
+            );
+
+            return () => {
+                setBandiReviewImmersive(
+                    false,
+                );
+            };
+        },
+
+        [
+            reviewOpen,
+        ],
+    );
+
+    /*
+     * Review automatica iniziale.
+     *
+     * Per un utente normale aspettiamo:
+     * 1. AsyncStorage;
+     * 2. primo snapshot Firestore;
+     * 3. solo allora decidiamo.
+     *
+     * È la correzione del comportamento che vedevi in Release:
+     * Home prima, bandi nuovi disponibili solo premendo il CTA.
+     */
+    useEffect(
+        () => {
+            if (
+                !stateReady ||
+                (
+                    !skipInitialReview &&
+                    Boolean(
+                        user,
+                    ) &&
+                    !remoteReady
+                ) ||
+                autoReviewHandledRef.current
+            ) {
+                return;
+            }
+
+            autoReviewHandledRef.current =
+                true;
+
+            /*
+             * Solo il primissimo ingresso proveniente dal setup
+             * deve continuare ad andare direttamente in Home.
+             */
+            if (
+                skipInitialReview
+            ) {
+                autoReviewPresentedUsersThisRuntime.add(
+                    userKey,
+                );
+
+                setInitialReviewResolved(
+                    true,
+                );
+
+                return;
+            }
+
+            /*
+             * Una sola review automatica per runtime.
+             * Un nuovo bando arrivato mentre l'utente sta già usando
+             * AIDIT non gli salta davanti all'improvviso.
+             */
+            if (
+                autoReviewPresentedUsersThisRuntime.has(
+                    userKey,
+                )
+            ) {
+                setInitialReviewResolved(
+                    true,
+                );
+
+                return;
+            }
+
+            autoReviewPresentedUsersThisRuntime.add(
+                userKey,
+            );
+
+            if (
+                unseen.length >
+                    0 &&
+                unseenSignature !==
+                    dismissedReviewSignature
+            ) {
+                setReviewFocusId(
+                    null,
+                );
+
+                setReviewOpen(
+                    true,
+                );
+            }
+
+            setInitialReviewResolved(
+                true,
+            );
+        },
+
+        [
+            dismissedReviewSignature,
+            remoteReady,
+            skipInitialReview,
+            stateReady,
+            unseen.length,
+            unseenSignature,
+            user,
+            userKey,
+        ],
+    );
+
+    const markBandoNotificationRead =
+        useCallback(
+            (
+                bandoId:
+                    number,
+            ) => {
+                setNotifications(
+                    (
+                        current,
+                    ) =>
+                        current.map(
+                            (
+                                notification,
+                            ) =>
+                                notification
+                                    .action
+                                    ?.destination
+                                    .bandoId ===
+                                bandoId
+                                    ? {
+                                          ...notification,
+
+                                          read:
+                                              true,
+                                      }
+                                    : notification,
+                        ),
+                );
+            },
+
+            [],
+        );
+
+    const reviewBando =
+        useCallback(
+            (
+                bando:
+                    Bando,
+            ) => {
+                markSeen(
+                    bando.id,
+                );
+
+                markBandoNotificationRead(
+                    bando.id,
+                );
+            },
+
+            [
+                markBandoNotificationRead,
+                markSeen,
+            ],
+        );
+
+    const openBando =
+        useCallback(
+            (
+                bando:
+                    Bando,
+            ) => {
+                const isStillNew =
+                    bando.status ===
+                        'active' &&
+                    bando.isNew &&
+                    !seenIds.has(
+                        bando.id,
+                    );
+
+                if (
+                    isStillNew
+                ) {
+                    setReviewFocusId(
+                        bando.id,
+                    );
+
+                    setReviewOpen(
+                        true,
+                    );
+
+                    return;
+                }
+
+                setSelected(
+                    bando,
+                );
+            },
+
+            [
+                seenIds,
+            ],
+        );
+
+    const openBandoFromReview =
+        useCallback(
+            (
+                bando:
+                    Bando,
+            ) => {
+                /*
+                 * Il dettaglio resta sopra la review.
+                 * Lo stato visto viene gestito mentre si attraversano
+                 * le card della review.
+                 */
+                markBandoNotificationRead(
+                    bando.id,
+                );
+
+                markViewed(
+                    bando.id,
+                );
+
+                setSelected(
+                    bando,
+                );
+            },
+
+            [
+                markBandoNotificationRead,
+                markViewed,
+            ],
+        );
+
+    function closeDetail() {
+        setSelected(
+            null,
+        );
+    }
+
+    function openReviewFromHome() {
+        if (
+            unseen.length ===
+            0
+        ) {
+            return;
+        }
+
         setReviewFocusId(
-          null,
+            null,
         );
 
         setReviewOpen(
-          true,
+            true,
         );
-      }
+    }
 
-      /*
-       * reviewOpen e questo flag vengono aggiornati nello stesso
-       * ciclo React. L'Index può quindi montare la Home e l'overlay
-       * della review insieme, senza mostrare prima una schermata
-       * intermedia per un frame.
-       */
-      setInitialReviewResolved(
-        true,
-      );
-    },
-    [
-      dismissedReviewSignature,
-      skipInitialReview,
-      stateReady,
-      unseen.length,
-      unseenSignature,
-      userKey,
-    ],
-  );
+    function dismissReviewToHome() {
+        const signature =
+            getUnseenSignature(
+                unseen,
+            );
 
-  const markBandoNotificationRead =
-    useCallback(
-      (
-        bandoId:
-          number,
-      ) => {
+        dismissedReviewSignaturesThisRuntime.set(
+            userKey,
+            signature,
+        );
+
+        setDismissedReviewSignature(
+            signature,
+        );
+
+        setReviewOpen(
+            false,
+        );
+
+        setReviewFocusId(
+            null,
+        );
+
+        setHomeEntranceVersion(
+            (
+                current,
+            ) =>
+                current +
+                1,
+        );
+    }
+
+    function finishReview() {
+        dismissedReviewSignaturesThisRuntime.delete(
+            userKey,
+        );
+
+        setDismissedReviewSignature(
+            '',
+        );
+
+        setReviewOpen(
+            false,
+        );
+
+        setReviewFocusId(
+            null,
+        );
+
+        setHomeEntranceVersion(
+            (
+                current,
+            ) =>
+                current +
+                1,
+        );
+    }
+
+    function markNotificationRead(
+        notificationId:
+            string,
+    ) {
         setNotifications(
-          (current) =>
-            current.map(
-              (notification) =>
-                notification
-                  .action
-                  ?.destination
-                  .bandoId ===
-                bandoId
-                  ? {
-                      ...notification,
-                      read:
-                        true,
-                    }
-                  : notification,
-            ),
-        );
-      },
-      [],
-    );
+            (
+                current,
+            ) =>
+                current.map(
+                    (
+                        notification,
+                    ) =>
+                        notification.id ===
+                        notificationId
+                            ? {
+                                  ...notification,
 
-  const reviewBando =
-    useCallback(
-      (
-        bando:
-          Bando,
-      ) => {
-        markSeen(
-          bando.id,
+                                  read:
+                                      true,
+                              }
+                            : notification,
+                ),
+        );
+    }
+
+    function markAllNotificationsRead() {
+        setNotifications(
+            (
+                current,
+            ) =>
+                current.map(
+                    (
+                        notification,
+                    ) => ({
+                        ...notification,
+
+                        read:
+                            true,
+                    }),
+                ),
+        );
+    }
+
+    function handleNotificationAction(
+        notificationId:
+            string,
+
+        destination:
+            AiditNotificationDestination,
+    ) {
+        markNotificationRead(
+            notificationId,
         );
 
-        markBandoNotificationRead(
-          bando.id,
-        );
-      },
-      [
-        markBandoNotificationRead,
-        markSeen,
-      ],
-    );
+        const bando =
+            bandi.find(
+                (
+                    item,
+                ) =>
+                    item.id ===
+                    destination.bandoId,
+            );
 
-  const openBando =
-    useCallback(
-      (
-        bando:
-          Bando,
-      ) => {
-        const isStillNew =
-          bando.status ===
-            'active' &&
-          bando.isNew &&
-          !seenIds.has(
-            bando.id,
-          );
+        setNotificationsOpen(
+            false,
+        );
 
         if (
-          isStillNew
+            !bando
         ) {
-          setReviewFocusId(
-            bando.id,
-          );
+            setTimeout(
+                () =>
+                    Alert.alert(
+                        'Bando non disponibile',
 
-          setReviewOpen(
-            true,
-          );
+                        'Questo bando non è più disponibile.',
+                    ),
 
-          return;
+                260,
+            );
+
+            return;
         }
 
-        setSelected(
-          bando,
+        setTimeout(
+            () => {
+                markSeen(
+                    bando.id,
+                );
+
+                markBandoNotificationRead(
+                    bando.id,
+                );
+
+                markViewed(
+                    bando.id,
+                );
+
+                setSelected(
+                    bando,
+                );
+            },
+
+            270,
         );
-      },
-      [
-        markViewed,
-        seenIds,
-      ],
-    );
-
-  const openBandoFromReview =
-    useCallback(
-      (
-        bando:
-          Bando,
-      ) => {
-        /*
-         * Il dettaglio resta sopra la review: non chiudiamo reviewOpen.
-         * Lo stato visto viene gestito dalla review mentre l'utente attraversa
-         * le card, quindi qui ci limitiamo a registrare apertura e notifica.
-         */
-        markBandoNotificationRead(
-          bando.id,
-        );
-
-        markViewed(
-          bando.id,
-        );
-
-        setSelected(
-          bando,
-        );
-      },
-      [
-        markBandoNotificationRead,
-        markViewed,
-      ],
-    );
-
-  function closeDetail() {
-    setSelected(
-      null,
-    );
-  }
-
-  function openReviewFromHome() {
-    if (
-      unseen.length ===
-      0
-    ) {
-      return;
     }
 
-    setReviewFocusId(
-      null,
-    );
+    const unreadCount =
+        notifications.filter(
+            (
+                notification,
+            ) =>
+                !notification.read,
+        ).length;
 
-    setReviewOpen(
-      true,
-    );
-  }
+    return {
+        width,
+        height,
 
-  function dismissReviewToHome() {
-    const signature =
-      getUnseenSignature(
+        bandi,
         unseen,
-      );
+        recentlyViewed,
+        savedIds,
 
-    dismissedReviewSignaturesThisRuntime.set(
-      userKey,
-      signature,
-    );
+        selected,
 
-    setDismissedReviewSignature(
-      signature,
-    );
+        notifications,
+        notificationsOpen,
 
-    setReviewOpen(
-      false,
-    );
+        reviewOpen,
+        reviewQueue,
+        homeEntranceVersion,
 
-    setReviewFocusId(
-      null,
-    );
+        stateReady,
+        initialReviewResolved,
 
-    setHomeEntranceVersion(
-      (current) =>
-        current + 1,
-    );
-  }
+        unreadCount,
 
-  function finishReview() {
-    dismissedReviewSignaturesThisRuntime.delete(
-      userKey,
-    );
+        setNotificationsOpen,
 
-    setDismissedReviewSignature(
-      '',
-    );
+        openBando,
+        toggleSaved,
+        openReviewFromHome,
 
-    setReviewOpen(
-      false,
-    );
+        reviewBando,
+        openBandoFromReview,
+        dismissReviewToHome,
+        finishReview,
 
-    setReviewFocusId(
-      null,
-    );
+        closeDetail,
 
-    setHomeEntranceVersion(
-      (current) =>
-        current + 1,
-    );
-  }
-
-  function simulateBando() {
-    const source =
-      simulatedBandi[
-        simIndex %
-          simulatedBandi.length
-      ];
-
-    const id =
-      Date.now();
-
-    const item:
-      Bando = {
-      ...source,
-
-      id,
-
-      status:
-        'active',
-
-      isNew:
-        true,
+        markNotificationRead,
+        markAllNotificationsRead,
+        handleNotificationAction,
     };
-
-    const notification:
-      AiditNotification = {
-      id:
-        `notification-${id}`,
-
-      type:
-        'bando',
-
-      title:
-        'Nuovo bando trovato',
-
-      message:
-        `${item.title} potrebbe essere adatto alla tua azienda.`,
-
-      createdAt:
-        new Date().toISOString(),
-
-      read:
-        false,
-
-      action: {
-        label:
-          'Apri bando',
-
-        destination: {
-          type:
-            'bando',
-
-          bandoId:
-            id,
-        },
-      },
-    };
-
-    setBandi(
-      (current) => {
-        const next = [
-          item,
-          ...current,
-        ];
-
-        persistDemoBandi(
-          next,
-        );
-
-        return next;
-      },
-    );
-
-    setNotifications(
-      (current) => [
-        notification,
-        ...current,
-      ],
-    );
-
-    setSimIndex(
-      (current) =>
-        current + 1,
-    );
-
-    setToastKey(
-      (current) =>
-        current + 1,
-    );
-
-    setToast(
-      true,
-    );
-
-    setTimeout(
-      () =>
-        setToast(
-          false,
-        ),
-      2600,
-    );
-  }
-
-  function markNotificationRead(
-    notificationId:
-      string,
-  ) {
-    setNotifications(
-      (current) =>
-        current.map(
-          (notification) =>
-            notification.id ===
-            notificationId
-              ? {
-                  ...notification,
-                  read:
-                    true,
-                }
-              : notification,
-        ),
-    );
-  }
-
-  function markAllNotificationsRead() {
-    setNotifications(
-      (current) =>
-        current.map(
-          (notification) => ({
-            ...notification,
-            read:
-              true,
-          }),
-        ),
-    );
-  }
-
-  function handleNotificationAction(
-    notificationId:
-      string,
-
-    destination:
-      AiditNotificationDestination,
-  ) {
-    markNotificationRead(
-      notificationId,
-    );
-
-    const bando =
-      bandi.find(
-        (item) =>
-          item.id ===
-          destination.bandoId,
-      );
-
-    setNotificationsOpen(
-      false,
-    );
-
-    if (
-      !bando
-    ) {
-      setTimeout(
-        () =>
-          Alert.alert(
-            'Bando non disponibile',
-            'Questo bando non è più disponibile nella demo.',
-          ),
-        260,
-      );
-
-      return;
-    }
-
-    /*
-     * La campanella è uno storico notifiche: toccando una notifica
-     * relativa a un bando apriamo direttamente quel bando.
-     * Chiuderla e aspettare la fine della sua animazione evita che
-     * dettaglio/review compaiano sotto al pannello ancora in uscita.
-     */
-    setTimeout(
-      () => {
-        markSeen(
-          bando.id,
-        );
-
-        markBandoNotificationRead(
-          bando.id,
-        );
-
-        markViewed(
-          bando.id,
-        );
-
-        setSelected(
-          bando,
-        );
-      },
-      270,
-    );
-  }
-
-  const unreadCount =
-    notifications.filter(
-      (notification) =>
-        !notification.read,
-    ).length;
-
-  return {
-    width,
-    height,
-
-    bandi,
-    unseen,
-    recentlyViewed,
-    savedIds,
-
-    selected,
-
-    notifications,
-    notificationsOpen,
-
-    reviewOpen,
-    reviewQueue,
-    homeEntranceVersion,
-
-    stateReady,
-    initialReviewResolved,
-
-    toast,
-    toastKey,
-
-    unreadCount,
-
-    setNotificationsOpen,
-
-    openBando,
-    toggleSaved,
-    openReviewFromHome,
-    simulateBando,
-
-    reviewBando,
-    openBandoFromReview,
-    dismissReviewToHome,
-    finishReview,
-
-    closeDetail,
-
-    markNotificationRead,
-    markAllNotificationsRead,
-    handleNotificationAction,
-  };
 }

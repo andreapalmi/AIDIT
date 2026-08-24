@@ -588,6 +588,262 @@ service cloud.firestore {
 
 
     /*
+     * ==========================================
+     * PROGRESSO PERSONALE BANDI
+     * ==========================================
+     *
+     * Lo stato visto/visualizzato appartiene all'account Firebase, così
+     * iPhone e web condividono la stessa cronologia. AsyncStorage resta una
+     * cache locale, ma ogni utente può leggere e modificare soltanto il
+     * proprio documento.
+     */
+    match /userBandiProgress/{uid} {
+
+      function validBandiProgress() {
+        return request.resource.data.keys().hasAll([
+          'uid',
+          'updatedAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'seenIds',
+          'viewedAtById',
+          'updatedAt'
+        ])
+
+        && request.resource.data.uid
+          == uid
+
+        && (
+          !('seenIds' in request.resource.data)
+          || (
+            request.resource.data.seenIds is list
+            && request.resource.data.seenIds.size() <= 20000
+          )
+        )
+
+        && (
+          !('viewedAtById' in request.resource.data)
+          || request.resource.data.viewedAtById is map
+        )
+
+        && request.resource.data.updatedAt
+          == request.time;
+      }
+
+
+      allow get:
+        if signedIn()
+        && request.auth.uid == uid;
+
+
+      allow list:
+        if false;
+
+
+      allow create, update:
+        if signedIn()
+
+        && request.auth.uid == uid
+
+        && validBandiProgress();
+
+
+      allow delete:
+        if signedIn()
+        && request.auth.uid == uid;
+    }
+
+
+    /*
+     * ==========================================
+     * COMANDI PRIVATI DI STATO LOCALE
+     * ==========================================
+     *
+     * Un utente autenticato può creare e leggere soltanto
+     * il proprio comando. Il documento non contiene bandi
+     * o dati aziendali: coordina esclusivamente la pulizia
+     * delle chiavi locali sul dispositivo autenticato.
+     */
+    match /userLocalStateCommands/{uid} {
+
+      function validLocalStateCommand() {
+        return request.resource.data.keys().hasAll([
+          'uid',
+          'command',
+          'requestId',
+          'status',
+          'requestedAt',
+          'appliedAt',
+          'error'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'command',
+          'requestId',
+          'status',
+          'requestedAt',
+          'appliedAt',
+          'error'
+        ])
+
+        && request.resource.data.uid
+          == uid
+
+        && request.resource.data.command
+          == 'reset-bandi-local-state'
+
+        && request.resource.data.requestId is string
+
+        && request.resource.data.requestId.size() >= 16
+
+        && request.resource.data.requestId.size() <= 100
+
+        && request.resource.data.status in [
+          'requested',
+          'applied',
+          'failed'
+        ]
+
+        && request.resource.data.requestedAt is timestamp
+
+        && (
+          request.resource.data.appliedAt == null
+          || request.resource.data.appliedAt is timestamp
+        )
+
+        && (
+          request.resource.data.error == null
+          || request.resource.data.error is string
+        );
+      }
+
+
+      allow get:
+        if signedIn()
+        && request.auth.uid == uid;
+
+
+      allow list:
+        if false;
+
+
+      allow create:
+        if signedIn()
+
+        && request.auth.uid == uid
+
+        && validLocalStateCommand()
+
+        && request.resource.data.status
+          == 'requested'
+
+        && request.resource.data.requestedAt
+          == request.time
+
+        && request.resource.data.appliedAt
+          == null
+
+        && request.resource.data.error
+          == null;
+
+
+      allow update:
+        if signedIn()
+
+        && request.auth.uid == uid
+
+        && validLocalStateCommand()
+
+        && request.resource.data.uid
+          == resource.data.uid
+
+        && (
+          (
+            request.resource.data.status
+              == 'requested'
+
+            && request.resource.data.requestedAt
+              == request.time
+
+            && request.resource.data.appliedAt
+              == null
+
+            && request.resource.data.error
+              == null
+          )
+
+          ||
+
+          (
+            request.resource.data.requestId
+              == resource.data.requestId
+
+            && request.resource.data.command
+              == resource.data.command
+
+            && request.resource.data.requestedAt
+              == resource.data.requestedAt
+
+            && request.resource.data.status in [
+              'applied',
+              'failed'
+            ]
+
+            && request.resource.data.appliedAt
+              == request.time
+          )
+        );
+
+
+      allow delete:
+        if signedIn()
+        && request.auth.uid == uid;
+    }
+
+
+    /*
+     * ==========================================
+     * OPPORTUNITÀ / BANDI AIDIT
+     * ==========================================
+     *
+     * La Cloud Function di ingestion usa Admin SDK e quindi
+     * non passa dalle Security Rules. I client autenticati
+     * possono soltanto leggere il catalogo normalizzato.
+     */
+    match /opportunities/{opportunityId} {
+      allow read:
+        if signedIn();
+
+      allow create, update, delete:
+        if false;
+    }
+
+
+    /*
+     * Telemetria tecnica dei crawler.
+     * Rimane server-only: non serve all'app mobile.
+     */
+    match /sourceRuns/{sourceId} {
+      allow read, write:
+        if false;
+    }
+
+
+    /*
+     * Alias tecnici sorgente -> opportunità canonica.
+     * Servono al backend per deduplicare la stessa opportunità
+     * intercettata da più sorgenti, ma non sono dati client.
+     */
+    match /opportunitySourceItems/{sourceItemId} {
+      allow read, write:
+        if false;
+    }
+
+
+    /*
      * Qualsiasi percorso non esplicitamente
      * autorizzato rimane bloccato.
      */

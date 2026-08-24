@@ -41,3 +41,24 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase local cache
+.firebase/
+
+# AIDIT generated audits / exports / logs
+aidit-opportunities-audit*.json
+AIDIT_LOG_*.txt
+AIDIT_OPPORTUNITIES_*.json
+AIDIT_SOURCE_DISCOVERY_*.json
+AIDIT_TUTTI_I_BANDI_*.json
+opportunita-arrivate-*.txt
+
+# Temporary backups
+firebase.json.backup-*
+
+# Accidental local files
+/aidit-app@*
+/node
+
+# Firebase Functions compiled output
+functions/lib/

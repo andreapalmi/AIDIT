@@ -26,7 +26,7 @@ import {
     ELECTRIC,
     MID_BLUE,
     TEXT_BLUE,
-    formatCompactDate,
+    formatCompactDeadline,
     getBandoSymbol,
     getMatchLabel,
     getMatchScore,
@@ -142,11 +142,12 @@ export function NewHomeBandoCard({
                     />
 
                     <Text
+                        numberOfLines={1}
                         style={
                             styles.newMiniText
                         }
                     >
-                        NUOVO
+                        {`NUOVO · ${bando.verificationLabel.toUpperCase()}`}
                     </Text>
                 </View>
 
@@ -223,7 +224,7 @@ export function NewHomeBandoCard({
                             styles.matchCompactScore
                         }
                     >
-                        {score}%
+                        {score === null ? '—' : `${score}%`}
                     </Text>
 
                     <Text
@@ -260,12 +261,13 @@ export function NewHomeBandoCard({
                     />
 
                     <Text
+                        numberOfLines={2}
                         style={
                             styles.deadlineCompactText
                         }
                     >
-                        {formatCompactDate(
-                            bando.deadlineValue,
+                        {formatCompactDeadline(
+                            bando,
                         )}
                     </Text>
                 </View>
@@ -338,25 +340,40 @@ const styles =
         },
 
         deadlineCompact: {
+            maxWidth:
+                '58%',
+
             flexDirection:
                 'row',
 
             alignItems:
                 'center',
 
+            justifyContent:
+                'flex-end',
+
             gap:
                 4,
         },
 
         deadlineCompactText: {
+            flexShrink:
+                1,
+
             color:
                 '#59759B',
 
             fontSize:
                 7.4,
 
+            lineHeight:
+                9.4,
+
             fontWeight:
                 '800',
+
+            textAlign:
+                'right',
         },
 
         matchCompact: {

@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "@types/react-dom": "^19.2.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -43,7 +44,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "aidit:reset-local": "node ./scripts/reset-bandi-local-state.mjs",
+    "aidit:reset-zero": "node ./scripts/reset-aidit-zero.mjs",
+    "aidit:audit-sources": "node ./scripts/export-source-discovery.mjs"
   },
   "private": true
 }

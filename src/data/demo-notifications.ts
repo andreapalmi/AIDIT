@@ -28,7 +28,7 @@ export type AiditNotification = {
   action?: AiditNotificationAction;
 };
 
-export const initialNotifications: AiditNotification[] = [
+const demoInitialNotifications: AiditNotification[] = [
   {
     id: 'notification-1',
 
@@ -116,3 +116,8 @@ export const initialNotifications: AiditNotification[] = [
     read: true,
   },
 ];
+
+export const initialNotifications: AiditNotification[] =
+  __DEV__ && process.env.EXPO_PUBLIC_AIDIT_DEMO_MODE !== 'false'
+    ? demoInitialNotifications
+    : [];
